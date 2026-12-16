@@ -1,7 +1,7 @@
 import type { Mood } from '../config';
 
 /** บรรยากาศของฉาก: 3 ด่าน + ฉากจบ */
-export type Atmosphere = Mood | 'ending';
+export type Atmosphere = Mood | 'ending' | 'title';
 
 /** ค่ากล้อง (ย้ายมาจาก config.ts) */
 export const CAMERA = {
@@ -52,7 +52,8 @@ export const LAMP_ON = 0xffe6a8;
 export const LAMP_OFF = 0x555a60;
 
 export const LOOKS: Record<Atmosphere, Look> = {
-  day: {
+  // หน้าแรก: กลางวันสว่าง (ค่าเดิมของด่าน 1)
+  title: {
     skyTop: 0x4f9fe0, skyHorizon: 0xcfe8f7,
     fog: 0xc6e0f0, fogNear: 70, fogFar: 190,
     hemiSky: 0xffffff, hemiGround: 0x8a8070, hemiIntensity: 1.5,
@@ -60,21 +61,32 @@ export const LOOKS: Record<Atmosphere, Look> = {
     litWindows: 0, litColor: 0xffe2a0, glass: 0x8fb0c8,
     lampOn: false, stars: false, smoke: false, screen: 'news', exposure: 1.0,
   },
-  evening: {
-    skyTop: 0x5b4f98, skyHorizon: 0xffa465,
-    fog: 0xe3a27f, fogNear: 55, fogFar: 160,
-    hemiSky: 0xffd2a8, hemiGround: 0x5a4038, hemiIntensity: 1.2,
-    sun: 0xffad6a, sunIntensity: 2.2, sunPos: [-38, 16, -30],
-    litWindows: 0.35, litColor: 0xffcf7a, glass: 0x4d5670,
-    lampOn: true, stars: false, smoke: true, screen: 'off', exposure: 1.0,
+  // ด่าน 1: กลางวันฟ้าหม่นเทาเหมือนมีหมอกควัน
+  day: {
+    skyTop: 0x4a525e, skyHorizon: 0x8c9196,
+    fog: 0x7a7f84, fogNear: 45, fogFar: 150,
+    hemiSky: 0xa9afb8, hemiGround: 0x2e2b26, hemiIntensity: 0.95,
+    sun: 0xd9d0c0, sunIntensity: 1.1, sunPos: [25, 40, 18],
+    litWindows: 0, litColor: 0xffe2a0, glass: 0x5d6670,
+    lampOn: false, stars: false, smoke: false, screen: 'news', exposure: 0.78,
   },
+  // ด่าน 2: เย็น ฟ้าแดงไหม้ มืดลง
+  evening: {
+    skyTop: 0x221624, skyHorizon: 0xa8401f,
+    fog: 0x5e2c1f, fogNear: 40, fogFar: 135,
+    hemiSky: 0xd8a088, hemiGround: 0x2c1c16, hemiIntensity: 1.25,
+    sun: 0xff9a5e, sunIntensity: 1.7, sunPos: [-38, 16, -30],
+    litWindows: 0.2, litColor: 0xffb45a, glass: 0x30303e,
+    lampOn: true, stars: false, smoke: true, screen: 'off', exposure: 0.95,
+  },
+  // ด่าน 3: กลางคืน ไฟเมืองดับ มืดสุด
   night: {
-    skyTop: 0x050817, skyHorizon: 0x1b2647,
-    fog: 0x121a30, fogNear: 50, fogFar: 140,
-    hemiSky: 0x6677bb, hemiGround: 0x15152a, hemiIntensity: 1.0,
-    sun: 0xa8bcff, sunIntensity: 1.3, sunPos: [18, 40, 12],
-    litWindows: 0, litColor: 0xffcf7a, glass: 0x1a2030,
-    lampOn: false, stars: true, smoke: false, screen: 'off', exposure: 1.1,
+    skyTop: 0x020308, skyHorizon: 0x0d1224,
+    fog: 0x090d18, fogNear: 40, fogFar: 125,
+    hemiSky: 0x5a69a8, hemiGround: 0x0e0e1c, hemiIntensity: 0.85,
+    sun: 0x9fb2f5, sunIntensity: 1.1, sunPos: [18, 40, 12],
+    litWindows: 0, litColor: 0xffcf7a, glass: 0x121826,
+    lampOn: false, stars: true, smoke: false, screen: 'off', exposure: 1.0,
   },
   ending: {
     skyTop: 0x4aa8f0, skyHorizon: 0xe4f4ff,

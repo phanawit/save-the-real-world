@@ -102,7 +102,7 @@ export class Game {
     this.placed = [];
     this.selected = null;
     this.resetScene();
-    this.city.setMood('day');
+    this.city.setMood('title');
     this.city.showZone(false);
     this.cam.setEnabled(false);
     this.cam.orbit = true; this.cam.orbitRadius = 30; this.cam.orbitHeight = 13;

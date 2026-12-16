@@ -103,7 +103,7 @@ export class City {
   private renderer: THREE.WebGLRenderer;
   private rng = makeRng(2025);
   private time = 0;
-  private mood: Atmosphere = 'day';
+  private mood: Atmosphere = 'title';
 
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
@@ -210,7 +210,7 @@ export class City {
     });
     this.zone = this.buildZone();
 
-    this.setMood('day');
+    this.setMood('title');
 
     // วาดจออีกรอบเมื่อฟอนต์โหลดเสร็จ
     if (document.fonts && typeof document.fonts.ready?.then === 'function') {
