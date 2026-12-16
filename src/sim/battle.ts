@@ -1,4 +1,4 @@
-// STUB: เครื่อง 1 จะแทนที่ไฟล์นี้ (ห้าม import three)
+// ตรรกะการต่อสู้ (ห้าม import three) — timestep คงที่ SIM.dt สุ่มจาก seed ผลซ้ำได้
 import { SIM, UNITS, type UnitKind, type UnitStats } from '../config';
 
 export type Team = 0 | 1;
@@ -30,41 +30,347 @@ export function makeRng(seed: number): () => number {
   };
 }
 
+/** สถานะภายในที่ภาพไม่ต้องรู้ */
+interface Brain {
+  target: SimUnit | null;
+  retarget: number;      // นับถอยหลังก่อนหาเป้าใหม่
+  stun: number;          // วินาทีที่ยังขยับเองไม่ได้ (ลอย/ล้มจากแรงกระแทก)
+  wanderX: number; wanderZ: number;
+}
+interface Shot extends Projectile {
+  owner: SimUnit;
+  targetUnit: SimUnit | null;
+  damage: number;
+}
+
+const BULLET_HIT_DIST = 0.35;
+const BULLET_LOW_Y = 3;       // กระสุนที่สูงกว่านี้ (ยิงโดรน) โล่กันไม่ได้
+const DRONE_KNOCK = 0;
+
 export class Battle {
   units: SimUnit[] = [];
   projectiles: Projectile[] = [];
   time = 0;
   outcome: Outcome | null = null;
   private events: SimEvent[] = [];
+  private brains = new Map<SimUnit, Brain>();
+  private shots: Shot[] = [];
+  private nextShotId = 1;
+  private rng: () => number;
 
-  constructor(spawns: SpawnSpec[], _seed: number) {
+  constructor(spawns: SpawnSpec[], seed: number) {
+    this.rng = makeRng(seed);
     let id = 1;
     for (const s of spawns) {
       const stats = UNITS[s.kind];
-      this.units.push({
+      const u: SimUnit = {
         id: id++, kind: s.kind, team: s.team, stats,
         x: s.x, y: stats.flying ? SIM.droneHeight : 0, z: s.z, vx: 0, vy: 0, vz: 0,
         hp: stats.hp, maxHp: stats.hp, alive: true, facing: s.team === 0 ? Math.PI : 0, moving: false, airborne: false,
         sinceAttack: 99, sinceHit: 99, hitDirX: 0, hitDirZ: 0, everHit: false,
-      });
+      };
+      this.units.push(u);
+      // แต่ละตัวเริ่มนับต่างกันนิดหน่อย ไม่ให้ตีพร้อมกันเป๊ะ
+      this.brains.set(u, { target: null, retarget: this.rng() * SIM.retargetInterval, stun: 0, wanderX: s.x, wanderZ: s.z });
+      u.sinceAttack = stats.interval * (0.5 + this.rng() * 0.5);
     }
   }
 
+  // ---------------------------------------------------------------- step
+
   step(): void {
     if (this.outcome) return;
-    this.time += SIM.dt;
-    if (this.time >= 3) this.outcome = 'blue';
+    const dt = SIM.dt;
+    this.time += dt;
+
+    for (const u of this.units) {
+      if (!u.alive) { this.physics(u, dt); continue; }
+      u.sinceAttack += dt;
+      u.sinceHit += dt;
+      this.think(u, dt);
+      this.physics(u, dt);
+    }
+    this.separate(dt);
+    this.updateShots(dt);
+    this.projectiles = this.shots;
+    this.checkEnd();
   }
+
   takeEvents(): SimEvent[] { const e = this.events; this.events = []; return e; }
   getUnit(id: number): SimUnit | undefined { return this.units.find((u) => u.id === id); }
   aliveCount(team: Team): number { return this.units.filter((u) => u.team === team && u.alive).length; }
   hpRatio(team: Team): number {
     const us = this.units.filter((u) => u.team === team);
     const max = us.reduce((s, u) => s + u.maxHp, 0);
-    return max ? us.reduce((s, u) => s + u.hp, 0) / max : 0;
+    return max ? us.reduce((s, u) => s + Math.max(0, u.hp), 0) / max : 0;
   }
   runToEnd(): Outcome {
     while (!this.outcome) this.step();
     return this.outcome;
+  }
+
+  // ---------------------------------------------------------------- AI
+
+  private canAttack(a: SimUnit, b: SimUnit): boolean {
+    if (!b.alive || a.team === b.team) return false;
+    if (a.stats.flying) return !b.stats.flying;          // โดรนทิ้งระเบิดได้แค่เป้าบนพื้น
+    if (b.stats.flying) return a.stats.canHitAir;        // ยิงโดรนได้แค่มือปืน
+    return true;
+  }
+
+  private findTarget(u: SimUnit): SimUnit | null {
+    let best: SimUnit | null = null;
+    let bestD = Infinity;
+    for (const o of this.units) {
+      if (!this.canAttack(u, o)) continue;
+      const d = (o.x - u.x) ** 2 + (o.z - u.z) ** 2;
+      if (d < bestD) { bestD = d; best = o; }
+    }
+    return best;
+  }
+
+  private reach(u: SimUnit, t: SimUnit): number {
+    if (u.stats.flying) return u.stats.range;           // ต้องอยู่เหนือเป้า
+    if (u.kind === 'gunner') return u.stats.range;
+    return u.stats.range + u.stats.radius + t.stats.radius;
+  }
+
+  private think(u: SimUnit, dt: number): void {
+    const br = this.brains.get(u)!;
+    u.moving = false;
+    if (br.stun > 0) {
+      if (!u.airborne) br.stun -= dt;
+      return;
+    }
+    br.retarget -= dt;
+    if (!br.target || !br.target.alive || br.retarget <= 0) {
+      br.target = this.findTarget(u);
+      br.retarget = SIM.retargetInterval;
+    }
+    const t = br.target;
+    if (!t) { this.wander(u, br, dt); return; }
+
+    const dx = t.x - u.x, dz = t.z - u.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 1e-6) u.facing = Math.atan2(dx, dz);
+
+    if (dist > this.reach(u, t)) {
+      const step = Math.min(u.stats.speed * dt, dist - this.reach(u, t) * 0.9);
+      u.x += (dx / dist) * step;
+      u.z += (dz / dist) * step;
+      u.moving = true;
+      return;
+    }
+    if (u.sinceAttack >= u.stats.interval) {
+      u.sinceAttack = 0;
+      this.events.push({ type: 'attack', id: u.id });
+      this.attack(u, t);
+    }
+  }
+
+  private wander(u: SimUnit, br: Brain, dt: number): void {
+    let dx = br.wanderX - u.x, dz = br.wanderZ - u.z;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.5) {
+      br.wanderX = (this.rng() * 2 - 1) * (SIM.arenaHalfWidth - 2);
+      br.wanderZ = (this.rng() * 2 - 1) * (SIM.arenaHalfLength - 2);
+      dx = br.wanderX - u.x; dz = br.wanderZ - u.z; dist = Math.hypot(dx, dz);
+    }
+    if (dist < 1e-6) return;
+    const step = Math.min(u.stats.speed * 0.6 * dt, dist);
+    u.x += (dx / dist) * step;
+    u.z += (dz / dist) * step;
+    u.facing = Math.atan2(dx, dz);
+    u.moving = true;
+  }
+
+  // ---------------------------------------------------------------- attacks
+
+  private attack(u: SimUnit, t: SimUnit): void {
+    switch (u.kind) {
+      case 'puncher':
+      case 'shield':
+        this.damage(t, u.stats.damage, u.x, u.z, u.stats.knockback, 'punch');
+        break;
+      case 'gunner':
+        this.fire(u, t);
+        break;
+      case 'drone':
+        this.shots.push({
+          id: this.nextShotId++, kind: 'bomb', team: u.team, x: u.x, y: u.y - 0.4, z: u.z,
+          tx: u.x, ty: 0, tz: u.z, owner: u, targetUnit: null, damage: u.stats.damage,
+        });
+        break;
+      case 'giant': {
+        // ทุบตรงหน้า ศูนย์กลางอยู่ระหว่างยักษ์กับเป้า
+        const d = Math.hypot(t.x - u.x, t.z - u.z) || 1;
+        const reachC = Math.min(d, u.stats.radius + 0.8);
+        const cx = u.x + ((t.x - u.x) / d) * reachC;
+        const cz = u.z + ((t.z - u.z) / d) * reachC;
+        this.events.push({ type: 'smash', x: cx, z: cz, r: u.stats.splash });
+        this.splash(u.team, cx, cz, u.stats.splash, u.stats.damage, u.stats.knockback, 'smash', false);
+        break;
+      }
+    }
+  }
+
+  private fire(u: SimUnit, t: SimUnit): void {
+    const ty = t.stats.flying ? t.y : 1.0;
+    this.shots.push({
+      id: this.nextShotId++, kind: 'bullet', team: u.team, x: u.x + Math.sin(u.facing) * 0.5, y: 1.2, z: u.z + Math.cos(u.facing) * 0.5,
+      tx: t.x, ty, tz: t.z, owner: u, targetUnit: t, damage: u.stats.damage,
+    });
+  }
+
+  private updateShots(dt: number): void {
+    const keep: Shot[] = [];
+    for (const s of this.shots) {
+      if (s.kind === 'bomb') {
+        s.y -= SIM.bombFallSpeed * dt;
+        if (s.y <= 0) {
+          this.events.push({ type: 'explode', x: s.x, z: s.z, r: s.owner.stats.splash });
+          this.splash(s.team, s.x, s.z, s.owner.stats.splash, s.damage, s.owner.stats.knockback, 'bomb', true);
+          continue;
+        }
+        keep.push(s);
+        continue;
+      }
+      // กระสุน: ตามเป้าที่ยังมีชีวิต
+      const t = s.targetUnit;
+      if (t && t.alive) { s.tx = t.x; s.ty = t.stats.flying ? t.y : 1.0; s.tz = t.z; }
+      const dx = s.tx - s.x, dy = s.ty - s.y, dz = s.tz - s.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const move = SIM.bulletSpeed * dt;
+      if (dist <= Math.max(move, BULLET_HIT_DIST)) {
+        if (t && t.alive) this.damage(t, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'bullet');
+        continue;
+      }
+      s.x += (dx / dist) * move; s.y += (dy / dist) * move; s.z += (dz / dist) * move;
+      // โล่ฝั่งตรงข้ามที่อยู่ใกล้ทางกระสุนรับแทน (ไม่กันกระสุนที่ยิงขึ้นฟ้า)
+      if (s.y < BULLET_LOW_Y) {
+        const blocker = this.shieldNear(s);
+        if (blocker) {
+          this.damage(blocker, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'block');
+          continue;
+        }
+      }
+      keep.push(s);
+    }
+    this.shots = keep;
+  }
+
+  private shieldNear(s: Shot): SimUnit | null {
+    for (const u of this.units) {
+      if (!u.alive || u.kind !== 'shield' || u.team === s.team) continue;
+      if (u === s.targetUnit) continue;   // ถ้าเป้าคือโล่เอง ให้โดนตามปกติ
+      if ((u.x - s.x) ** 2 + (u.z - s.z) ** 2 <= SIM.shieldBlockRadius ** 2) return u;
+    }
+    return null;
+  }
+
+  private splash(team: Team, cx: number, cz: number, r: number, dmg: number, knock: number, cause: HitCause, groundOnly: boolean): void {
+    for (const u of this.units) {
+      if (!u.alive || u.team === team) continue;             // ไม่โดนพวกเดียวกัน
+      if (groundOnly && u.stats.flying) continue;
+      if (!groundOnly && u.stats.flying) continue;            // ยักษ์ทุบโดรนไม่ถึง
+      const d = Math.hypot(u.x - cx, u.z - cz);
+      if (d > r + u.stats.radius) continue;
+      const falloff = 1 - 0.4 * Math.min(1, d / (r + u.stats.radius));
+      this.damage(u, dmg * falloff, cx, cz, knock * falloff, cause);
+    }
+  }
+
+  // ---------------------------------------------------------------- damage + physics
+
+  private damage(t: SimUnit, dmg: number, fromX: number, fromZ: number, knock: number, cause: HitCause): void {
+    if (!t.alive) return;
+    t.hp -= dmg;
+    t.everHit = true;
+    t.sinceHit = 0;
+    let dx = t.x - fromX, dz = t.z - fromZ;
+    const d = Math.hypot(dx, dz);
+    if (d < 1e-6) { const a = this.rng() * Math.PI * 2; dx = Math.sin(a); dz = Math.cos(a); } else { dx /= d; dz /= d; }
+    t.hitDirX = dx; t.hitDirZ = dz;
+    this.events.push({ type: 'hit', id: t.id, x: t.x, y: t.y + (t.stats.flying ? 0 : 1), z: t.z, cause });
+
+    const k = t.stats.flying ? DRONE_KNOCK : knock * (1 - t.stats.knockResist);
+    if (k > 0) {
+      t.vx += dx * k * 2.2;
+      t.vz += dz * k * 2.2;
+      if (k > 1.5) {
+        t.vy = Math.max(t.vy, k * 1.3);
+        t.airborne = true;
+        this.brains.get(t)!.stun = SIM.getUpTime;
+      }
+    }
+    if (t.hp <= 0) {
+      t.hp = 0;
+      t.alive = false;
+      t.moving = false;
+      this.events.push({ type: 'die', id: t.id });
+    }
+  }
+
+  private physics(u: SimUnit, dt: number): void {
+    if (u.stats.flying) {
+      if (!u.alive) return;
+      u.y = SIM.droneHeight;
+    } else if (u.airborne || u.y > 0) {
+      u.vy -= SIM.gravity * dt;
+      u.y += u.vy * dt;
+      if (u.y <= 0) { u.y = 0; u.vy = 0; u.airborne = false; }
+    }
+    if (u.vx !== 0 || u.vz !== 0) {
+      u.x += u.vx * dt;
+      u.z += u.vz * dt;
+      const f = u.airborne ? 0.6 : SIM.knockFriction;
+      const decay = Math.exp(-f * dt);
+      u.vx *= decay; u.vz *= decay;
+      if (Math.abs(u.vx) < 0.01) u.vx = 0;
+      if (Math.abs(u.vz) < 0.01) u.vz = 0;
+    }
+    const hw = SIM.arenaHalfWidth - u.stats.radius, hl = SIM.arenaHalfLength - u.stats.radius;
+    if (u.x < -hw) { u.x = -hw; u.vx = Math.abs(u.vx) * 0.3; }
+    if (u.x > hw) { u.x = hw; u.vx = -Math.abs(u.vx) * 0.3; }
+    if (u.z < -hl) { u.z = -hl; u.vz = Math.abs(u.vz) * 0.3; }
+    if (u.z > hl) { u.z = hl; u.vz = -Math.abs(u.vz) * 0.3; }
+  }
+
+  /** ผลักกันเบาๆ ไม่ให้ซ้อน (พื้นกับพื้น โดรนกับโดรน) */
+  private separate(dt: number): void {
+    const us = this.units;
+    const k = Math.min(1, SIM.pushStrength * dt);
+    for (let i = 0; i < us.length; i++) {
+      const a = us[i];
+      if (!a.alive || a.airborne) continue;
+      for (let j = i + 1; j < us.length; j++) {
+        const b = us[j];
+        if (!b.alive || b.airborne || a.stats.flying !== b.stats.flying) continue;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const min = a.stats.radius + b.stats.radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        const nx = d2 > 1e-8 ? dx / d : 1, nz = d2 > 1e-8 ? dz / d : 0;
+        const push = (min - d) * k;
+        // ตัวหนักขยับน้อยกว่า
+        const wa = b.stats.radius / min, wb = a.stats.radius / min;
+        a.x -= nx * push * wa; a.z -= nz * push * wa;
+        b.x += nx * push * wb; b.z += nz * push * wb;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- end
+
+  private checkEnd(): void {
+    const blue = this.aliveCount(0), red = this.aliveCount(1);
+    if (blue === 0 && red === 0) { this.outcome = 'draw'; return; }
+    if (red === 0) { this.outcome = 'blue'; return; }
+    if (blue === 0) { this.outcome = 'red'; return; }
+    if (this.time >= SIM.timeLimit) {
+      const rb = this.hpRatio(0), rr = this.hpRatio(1);
+      this.outcome = Math.abs(rb - rr) < 1e-9 ? 'draw' : rb > rr ? 'blue' : 'red';
+    }
   }
 }

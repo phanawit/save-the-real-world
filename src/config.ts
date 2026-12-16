@@ -1,4 +1,4 @@
-// STUB: เครื่อง 1 จะแทนที่ไฟล์นี้ (ค่าเริ่มต้นจากไฟล์ 01-sim-balance.md)
+// ค่าหุ่น ด่าน และสนาม — ตัวเลขทั้งหมดของเกมอยู่ที่นี่ (เริ่มจากสเปก ปรับด้วย npm run balance)
 export type UnitKind = 'puncher' | 'shield' | 'gunner' | 'drone' | 'giant';
 export const UNIT_KINDS: UnitKind[] = ['puncher', 'shield', 'gunner', 'drone', 'giant'];
 
@@ -9,9 +9,9 @@ export interface UnitStats {
 
 export const UNITS: Record<UnitKind, UnitStats> = {
   puncher: { cost: 1, hp: 100, damage: 5, interval: 0.5, range: 1.2, speed: 3.5, radius: 0.4, splash: 0, canHitAir: false, flying: false, knockback: 1.2, knockResist: 0 },
-  shield: { cost: 2, hp: 400, damage: 8, interval: 1.0, range: 1.2, speed: 2.2, radius: 0.6, splash: 0, canHitAir: false, flying: false, knockback: 2.0, knockResist: 0.5 },
-  gunner: { cost: 3, hp: 120, damage: 15, interval: 0.6, range: 11, speed: 2.5, radius: 0.4, splash: 0, canHitAir: true, flying: false, knockback: 0.6, knockResist: 0 },
-  drone: { cost: 4, hp: 100, damage: 70, interval: 2.0, range: 0.8, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
+  shield: { cost: 2, hp: 400, damage: 14, interval: 1.0, range: 1.2, speed: 2.2, radius: 0.6, splash: 0, canHitAir: false, flying: false, knockback: 2.0, knockResist: 0.5 },
+  gunner: { cost: 3, hp: 120, damage: 12, interval: 0.5, range: 12, speed: 2.5, radius: 0.4, splash: 0, canHitAir: true, flying: false, knockback: 0.6, knockResist: 0 },
+  drone: { cost: 4, hp: 100, damage: 45, interval: 2.0, range: 0.8, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
   giant: { cost: 6, hp: 900, damage: 80, interval: 2.0, range: 2.4, speed: 1.5, radius: 1.0, splash: 1.8, canHitAir: false, flying: false, knockback: 7.0, knockResist: 0.9 },
 };
 
@@ -28,13 +28,13 @@ export interface EnemySpawn { kind: UnitKind; x: number; z: number }
 export interface LevelDef { budget: number; enemies: EnemySpawn[]; mood: Mood }
 
 export const LEVELS: LevelDef[] = [
-  { budget: 7, mood: 'day', enemies: [-4, -2, 0, 2, 4].map((x) => ({ kind: 'puncher' as UnitKind, x, z: -6 })) },
-  { budget: 11, mood: 'evening', enemies: [
+  { budget: 6, mood: 'day', enemies: [-4, -2, 0, 2, 4].map((x) => ({ kind: 'puncher' as UnitKind, x, z: -6 })) },
+  { budget: 10, mood: 'evening', enemies: [
     { kind: 'shield', x: 0, z: -5 },
     { kind: 'puncher', x: -2.5, z: -5.5 }, { kind: 'puncher', x: 2.5, z: -5.5 }, { kind: 'puncher', x: -4.5, z: -6 },
     { kind: 'gunner', x: -2.5, z: -11 }, { kind: 'gunner', x: 2.5, z: -11 },
   ] },
-  { budget: 17, mood: 'night', enemies: [
+  { budget: 16, mood: 'night', enemies: [
     { kind: 'giant', x: 0, z: -6 },
     { kind: 'gunner', x: -4, z: -11 }, { kind: 'gunner', x: 4, z: -11 },
     { kind: 'drone', x: -2, z: -13 }, { kind: 'drone', x: 2, z: -13 },

@@ -283,11 +283,21 @@ export class Game {
     return this.raycaster.ray.intersectPlane(this.plane, p);
   }
 
-  private hitPlaced(x: number, z: number): PlacedUnit | null {
+  /** หาหุ่นที่เมาส์ชี้ — เช็กตามความสูงของตัวหุ่น ไม่ใช่แค่จุดบนพื้น (กล้องมองเฉียง คลิกที่ตัวจะตกพื้นด้านหลัง) */
+  private hitPlaced(): PlacedUnit | null {
+    const ray = this.raycaster.ray;
     let best: PlacedUnit | null = null, bestD = Infinity;
+    const p3 = new THREE.Vector3();
     for (const p of this.placed) {
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < UNITS[p.kind].radius + 0.35 && d < bestD) { best = p; bestD = d; }
+      const st = UNITS[p.kind];
+      const base = st.flying ? SIM.droneHeight - 0.5 : 0;
+      const height = st.flying ? 1 : 1.2 + st.radius;
+      for (let i = 0; i <= 4; i++) {
+        const y = base + (height * i) / 4;
+        if (!ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p3)) continue;
+        const d = Math.hypot(p.x - p3.x, p.z - p3.z);
+        if (d < st.radius + 0.35 && d < bestD) { best = p; bestD = d; }
+      }
     }
     return best;
   }
@@ -310,7 +320,7 @@ export class Game {
     this.onPointerMove(e);
     const g = this.groundPoint();
     if (!g) return;
-    const hit = this.hitPlaced(g.x, g.z);
+    const hit = this.hitPlaced();
     if (hit) {
       this.placed = this.placed.filter((p) => p !== hit);
       this.sfx.remove();
@@ -370,7 +380,7 @@ export class Game {
     let show = false;
     if (this.phase === 'place' && this.selected && this.mouseInside) {
       const g = this.groundPoint();
-      if (g && !this.hitPlaced(g.x, g.z)) {
+      if (g && !this.hitPlaced()) {
         show = true;
         const s = UNITS[this.selected].radius + 0.15;
         this.ring.scale.set(s, s, 1);
