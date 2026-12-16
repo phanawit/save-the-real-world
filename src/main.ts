@@ -41,8 +41,9 @@ async function main(): Promise<void> {
   const fx = new Effects(scene);
   const units = new UnitViews(scene, fx);
   const sfx = new Sfx();
-  const thumbs = renderThumbnails(UNIT_KINDS);
+  const thumbs = renderThumbnails(UNIT_KINDS, renderer);
   const game = new Game({ scene, dom: renderer.domElement, cam, city, fx, units, sfx, thumbs });
+  renderer.domElement.addEventListener('webglcontextrestored', () => game.hud.setThumbs(renderThumbnails(UNIT_KINDS, renderer)));
 
   const resize = (): void => {
     renderer.setSize(window.innerWidth, window.innerHeight);

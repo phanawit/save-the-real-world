@@ -648,22 +648,20 @@ export function createUnitModel(kind: UnitKind, team: Team): UnitModel {
   return buildPrimitive(kind, team);
 }
 
-/** รูปการ์ด 160×160 พื้นโปร่ง (เรียกหลัง preloadUnitAssets) คืน data URL ต่อชนิด */
-export function renderThumbnails(kinds: UnitKind[]): Record<string, string> {
+/**
+ * รูปการ์ด 160×160 พื้นโปร่ง คืน data URL ต่อชนิด
+ * วาดด้วย renderer หลักลง render target (ไม่สร้าง WebGL context ที่สอง —
+ * การสร้าง/ทำลาย context เพิ่มทำให้การ์ดจอบางเครื่องเสีย texture ของฉากหลัก)
+ */
+export function renderThumbnails(kinds: UnitKind[], renderer: THREE.WebGLRenderer): Record<string, string> {
   const out: Record<string, string> = {};
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  } catch (e) {
-    console.warn('[thumbnails] สร้าง renderer ไม่ได้', e);
-    for (const k of kinds) out[k] = '';
-    return out;
-  }
-  renderer.setPixelRatio(1);
-  renderer.setSize(160, 160, false);
-  renderer.setClearColor(0x000000, 0);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const S = 160;
+  const rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 });
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const pixels = new Uint8Array(S * S * 4);
+  const canvas = document.createElement('canvas');
+  canvas.width = S; canvas.height = S;
+  const ctx2d = canvas.getContext('2d');
 
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#8a93a6', 2.2));
@@ -674,24 +672,47 @@ export function renderThumbnails(kinds: UnitKind[]): Record<string, string> {
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 100);
   const dir = new THREE.Vector3(0.35, 0.35, 1).normalize();
 
-  for (const kind of kinds) {
-    const m = createUnitModel(kind, 0);
-    m.root.rotation.y = 0.55;
-    scene.add(m.root);
-    m.root.updateMatrixWorld(true);
-    const sphere = new THREE.Box3().setFromObject(m.root).getBoundingSphere(new THREE.Sphere());
-    const dist = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(fov / 2))) * 0.92;
-    camera.position.copy(sphere.center).addScaledVector(dir, dist);
-    camera.near = dist / 100;
-    camera.far = dist * 10;
-    camera.updateProjectionMatrix();
-    camera.lookAt(sphere.center);
-    renderer.render(scene, camera);
-    out[kind] = renderer.domElement.toDataURL('image/png');
-    scene.remove(m.root);
-    m.dispose();
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(new THREE.Color());
+  const prevAlpha = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 0);
+  try {
+    for (const kind of kinds) {
+      const m = createUnitModel(kind, 0);
+      m.root.rotation.y = 0.55;
+      scene.add(m.root);
+      m.root.updateMatrixWorld(true);
+      const sphere = new THREE.Box3().setFromObject(m.root).getBoundingSphere(new THREE.Sphere());
+      const dist = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(fov / 2))) * 0.92;
+      camera.position.copy(sphere.center).addScaledVector(dir, dist);
+      camera.near = dist / 100;
+      camera.far = dist * 10;
+      camera.updateProjectionMatrix();
+      camera.lookAt(sphere.center);
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(rt, 0, 0, S, S, pixels);
+      if (ctx2d) {
+        const img = ctx2d.createImageData(S, S);
+        for (let y = 0; y < S; y++) {              // render target กลับหัว: พลิกแนวตั้ง
+          img.data.set(pixels.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+        }
+        ctx2d.putImageData(img, 0, 0);
+        out[kind] = canvas.toDataURL('image/png');
+      } else {
+        out[kind] = '';
+      }
+      scene.remove(m.root);
+      m.dispose();
+    }
+  } catch (e) {
+    console.warn('[thumbnails] วาดรูปการ์ดไม่สำเร็จ', e);
+    for (const k of kinds) out[k] ??= '';
+  } finally {
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevClear, prevAlpha);
+    rt.dispose();
   }
-  renderer.dispose();
-  renderer.forceContextLoss();
   return out;
 }
