@@ -18,7 +18,7 @@
 #hud .topbar .enemy { color: #ff6a6a; }
 
 #hud .help {
-  position: absolute; top: 10px; left: 12px; max-width: 330px; padding: 6px 10px; border-radius: 10px;
+  position: absolute; top: 10px; left: 12px; max-width: 230px; padding: 6px 10px; border-radius: 10px;
   background: rgba(8, 12, 22, 0.6); line-height: 1.35;
 }
 #hud .tutorial {
@@ -36,8 +36,8 @@
 }
 
 /* ---------- แถบล่าง ---------- */
-#hud .build { position: absolute; left: 0; right: 0; bottom: 8px; height: 150px; }
-#hud .cards { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; gap: 24px; }
+#hud .build { position: absolute; left: 0; right: 0; bottom: 8px; height: 150px; display: flex; justify-content: center; align-items: flex-end; gap: 16px; }
+#hud .cards { display: flex; gap: 24px; }
 #hud .card {
   position: relative; width: 128px; height: 140px; padding: 6px 4px; border-radius: 12px; text-align: center;
   background: rgba(14, 22, 40, 0.88); border: 3px solid #2c3a58; color: #fff;
@@ -57,7 +57,7 @@
 #hud .card.poor { filter: grayscale(1); opacity: 0.5; }
 
 #hud .side {
-  position: absolute; bottom: 0; left: calc(50% + 384px); display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
 }
 #hud .fight {
   padding: 8px 26px; border-radius: 14px; border: 0; color: #fff; font-size: 34px; font-weight: 800;

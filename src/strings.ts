@@ -1,48 +1,48 @@
 import type { UnitKind } from './config';
 
-/** ข้อความทั้งหมดที่ผู้เล่นเห็น (ภาษาไทย) */
+/** All text the player sees (English) */
 export const S = {
-  loading: 'กำลังโหลด…',
+  loading: 'Loading…',
   title: 'SAVE THE REAL WORLD',
-  tagline: 'หุ่นสองฝั่งเป็นรุ่นเดียวกัน ต่างกันที่คนใช้',
-  start: 'เริ่มเกม',
+  tagline: 'Both sides have the same robots. The difference is who controls them.',
+  start: 'Start Game',
 
-  cutsceneHeading: 'มีคนสั่ง AI ว่า…',
+  cutsceneHeading: 'Someone ordered the AI…',
   cutscenePrompt: '> AI_COMMAND:',
   commands: [
-    'สร้างข่าวปลอม ให้พวกเขาเกลียดกัน',
-    'ให้ AI เลือกเป้าหมายแทนเรา',
-    'ยิงได้เลย ไม่ต้องรอคนอนุมัติ',
+    'Create fake news. Make them hate each other.',
+    'Let the AI choose our targets.',
+    'Fire now. No human approval needed.',
   ],
-  fakeNews: ['ข่าวด่วน!!', 'เขาเกลียดเรา!', 'อย่าเชื่อใคร!'],
+  fakeNews: ['BREAKING!!', 'THEY HATE US!', 'TRUST NO ONE!'],
 
-  level: (n: number) => `ด่าน ${n}`,
-  budget: (left: number, total: number) => `งบ ${left}/${total}`,
+  level: (n: number) => `Level ${n}`,
+  budget: (left: number, total: number) => `Budget ${left}/${total}`,
   price: (cost: number) => `${cost} pts.`,
-  ours: (n: number) => `● ฝั่งเรา ${n}`,
-  enemy: (n: number) => `▲ ศัตรู ${n}`,
-  time: (t: number) => `เวลา ${t}`,
+  ours: (n: number) => `● Allies ${n}`,
+  enemy: (n: number) => `▲ Enemies ${n}`,
+  time: (t: number) => `Time ${t}`,
 
-  cameraHelp: 'WASD เลื่อนกล้อง · คลิกขวาค้างลาก หมุน · ล้อเมาส์ ซูม · R รีเซ็ตกล้อง',
-  tutorial: ['1. เลือกหุ่น', '2. วางบนพื้นสีฟ้า', '3. กดสู้!'],
-  soundOn: '🔊 เสียง',
-  soundOff: '🔇 ปิดเสียง',
-  fight: 'สู้!',
-  clearAll: 'ล้างทั้งหมด',
+  cameraHelp: 'WASD move · Right-drag rotate · Wheel zoom · R reset camera',
+  tutorial: ['1. Pick a robot', '2. Place it on the blue area', '3. Press Fight!'],
+  soundOn: '🔊 Sound',
+  soundOff: '🔇 Muted',
+  fight: 'Fight!',
+  clearAll: 'Clear all',
 
-  win: 'ชนะ',
-  lose: 'แพ้',
-  draw: 'เสมอ',
+  win: 'Victory',
+  lose: 'Defeat',
+  draw: 'Draw',
 
   endingTitle: 'You saved the real world',
-  endingSub: 'AI ไม่ได้เลือกสงคราม คนต่างหากที่เลือก',
-  playAgain: 'เล่นอีกครั้ง',
+  endingSub: "AI didn't choose war. People did.",
+  playAgain: 'Play again',
 };
 
 export const UNIT_TEXT: Record<UnitKind, { name: string; desc: string }> = {
-  puncher: { name: 'หุ่นนักต่อย', desc: 'ถูก เร็ว\nรุมได้' },
-  shield: { name: 'หุ่นโล่', desc: 'ทนมาก\nกันกระสุน' },
-  gunner: { name: 'หุ่นมือปืน', desc: 'ยิงไกล\nยิงโดรนได้' },
-  drone: { name: 'โดรนทิ้งระเบิด', desc: 'บินข้าม\nระเบิดวงกว้าง' },
-  giant: { name: 'หุ่นยักษ์', desc: 'ทุบแรง\nกระเด็นทั้งกลุ่ม' },
+  puncher: { name: 'Puncher', desc: 'Cheap, fast\ngangs up' },
+  shield: { name: 'Shield', desc: 'Very tough\nblocks bullets' },
+  gunner: { name: 'Gunner', desc: 'Long range\nshoots drones' },
+  drone: { name: 'Bomber', desc: 'Flies over\narea blast' },
+  giant: { name: 'Giant', desc: 'Heavy smash\nknocks back' },
 };

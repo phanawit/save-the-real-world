@@ -99,6 +99,6 @@ export const LOOKS: Record<Atmosphere, Look> = {
 };
 
 /** ข้อความจอข่าวสำรอง ถ้า S.fakeNews ยังไม่มี */
-export const FALLBACK_FAKE_NEWS = ['ข่าวด่วน!!', 'เขาเกลียดเรา!', 'อย่าเชื่อใคร!'];
+export const FALLBACK_FAKE_NEWS = ['BREAKING!!', 'THEY HATE US!', 'TRUST NO ONE!'];
 
 export const CANVAS_FONT = "'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif";
