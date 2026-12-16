@@ -76,7 +76,8 @@ export class Hud {
       img.src = thumbs[k] ?? '';
       img.alt = '';
       img.draggable = false;
-      el('div', 'price', c, String(UNITS[k].cost));
+      el('div', 'key', c, String(i + 1));
+      el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
       el('div', 'desc', c, UNIT_TEXT[k].desc);
       c.addEventListener('click', () => h.onCard(i));

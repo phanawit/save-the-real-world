@@ -80,6 +80,7 @@ export class Game {
     this.dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     this.dom.addEventListener('pointerleave', () => { this.mouseInside = false; });
     this.dom.addEventListener('pointerdown', (e) => this.onPointerDown(e));
+    window.addEventListener('keydown', (e) => this.onKey(e));
 
     this.goTitle();
   }
@@ -255,6 +256,13 @@ export class Game {
     if (UNITS[kind].cost > this.budgetLeft()) return;   // การ์ดสีเทา เลือกไม่ได้
     this.selected = kind;
     this.updateHudPlace();
+  }
+
+  /** ปุ่ม 1–5 เลือกการ์ด ใช้ e.code (ตำแหน่งปุ่ม) จึงใช้ได้ทั้งแป้นไทยและอังกฤษ รวมถึงปุ่มตัวเลขด้านขวา */
+  private onKey(e: KeyboardEvent): void {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+    if (m) this.pickCard(Number(m[1]) - 1);
   }
 
   private onPointerMove(e: PointerEvent): void {

@@ -43,9 +43,13 @@
   background: rgba(14, 22, 40, 0.88); border: 3px solid #2c3a58; color: #fff;
 }
 #hud .card img { width: 56px; height: 56px; object-fit: contain; display: block; margin: 0 auto; }
+#hud .card .key {
+  position: absolute; top: -8px; left: -8px; width: 30px; height: 30px; border-radius: 50%;
+  background: #e8eef8; color: #10182a; font-weight: 800; font-size: 18px; line-height: 30px;
+}
 #hud .card .price {
-  position: absolute; top: -8px; right: -8px; width: 30px; height: 30px; border-radius: 50%;
-  background: #ffd23f; color: #231a00; font-weight: 800; font-size: 18px; line-height: 30px;
+  position: absolute; top: -8px; right: -8px; height: 30px; padding: 0 9px; border-radius: 15px; white-space: nowrap;
+  background: #ffd23f; color: #231a00; font-weight: 800; font-size: 16px; line-height: 30px;
 }
 #hud .card .name { font-weight: 800; font-size: 16px; line-height: 1.2; margin-top: 2px; }
 #hud .card .desc { font-size: 16px; line-height: 1.15; white-space: pre-line; opacity: 0.85; }
