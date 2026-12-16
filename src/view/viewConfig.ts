@@ -52,14 +52,14 @@ export const LAMP_ON = 0xffe6a8;
 export const LAMP_OFF = 0x555a60;
 
 export const LOOKS: Record<Atmosphere, Look> = {
-  // หน้าแรก: กลางวันสว่าง (ค่าเดิมของด่าน 1)
+  // หน้าแรก: เมืองพังยามเย็น ฟ้าไหม้ มีควัน (กล้องหมุนรอบเมือง)
   title: {
-    skyTop: 0x4f9fe0, skyHorizon: 0xcfe8f7,
-    fog: 0xc6e0f0, fogNear: 70, fogFar: 190,
-    hemiSky: 0xffffff, hemiGround: 0x8a8070, hemiIntensity: 1.5,
-    sun: 0xfff1d8, sunIntensity: 2.6, sunPos: [25, 40, 18],
-    litWindows: 0, litColor: 0xffe2a0, glass: 0x8fb0c8,
-    lampOn: false, stars: false, smoke: false, screen: 'news', exposure: 1.0,
+    skyTop: 0x2a1c2c, skyHorizon: 0xb2492a,
+    fog: 0x6a3424, fogNear: 50, fogFar: 170,
+    hemiSky: 0xd89a80, hemiGround: 0x2c1c16, hemiIntensity: 1.3,
+    sun: 0xff9a5e, sunIntensity: 1.8, sunPos: [-38, 16, -30],
+    litWindows: 0.15, litColor: 0xffb45a, glass: 0x30303e,
+    lampOn: false, stars: false, smoke: true, screen: 'off', exposure: 0.95,
   },
   // ด่าน 1: กลางวันฟ้าหม่นเทาเหมือนมีหมอกควัน
   day: {

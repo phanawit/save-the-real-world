@@ -88,11 +88,17 @@ export class Hud {
 
     // หน้าแรก
     this.titleEl = el('div', 'titlescreen hidden', this.root);
-    const art = el('div', 'titleart', this.titleEl);
-    art.style.backgroundImage = `url(${import.meta.env.BASE_URL}ui/title.webp)`;
-    // ปุ่ม START อยู่ในภาพแล้ว: วางพื้นที่กดทับให้ตรงตำแหน่งปุ่ม
-    const startBtn = el('button', 'starthit', art);
+    // ฉากหลังคือเมือง 3D ที่กล้องหมุนรอบ · ชื่อเกมและปุ่ม START เป็นรูปที่ตัดพื้นหลังแล้ว
+    const logo = el('img', 'titlelogo', this.titleEl);
+    logo.src = `${import.meta.env.BASE_URL}ui/title-text.png`;
+    logo.alt = S.title;
+    logo.draggable = false;
+    const startBtn = el('button', 'startbtn', this.titleEl);
     startBtn.setAttribute('aria-label', S.start);
+    const startImg = el('img', '', startBtn);
+    startImg.src = `${import.meta.env.BASE_URL}ui/start.png`;
+    startImg.alt = '';
+    startImg.draggable = false;
     startBtn.addEventListener('click', () => h.onStart());
 
     // ผล

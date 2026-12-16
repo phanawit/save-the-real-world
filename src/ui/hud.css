@@ -78,20 +78,23 @@
 }
 
 /* ---------- หน้าแรก ---------- */
-#hud .titlescreen { position: absolute; inset: 0; overflow: hidden; background: #07080c; }
-/* ภาพเต็มจอแบบ cover (ตัดขอบเกินออก) สัดส่วนภาพ 1344×756 */
-#hud .titleart {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: max(100vw, calc(100vh * 1344 / 756)); aspect-ratio: 1344 / 756;
-  background-position: center; background-size: 100% 100%; background-repeat: no-repeat;
+#hud .titlescreen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9vh;
+  /* ขอบมืดให้ชื่อเกมกับปุ่มเด่นจากฉากเมือง */
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.55) 100%);
 }
-/* พื้นที่กดทับปุ่ม START ในภาพ (x 508–835, y 388–478 จาก 1344×756) */
-#hud .titleart .starthit {
-  position: absolute; left: 37.8%; top: 51.3%; width: 24.3%; height: 11.9%;
-  border: 0; border-radius: 8px; background: transparent; transition: background 0.12s, transform 0.08s;
+#hud .titlescreen .titlelogo {
+  width: min(86vw, 1100px); user-select: none; pointer-events: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.9)) drop-shadow(0 0 16px rgba(0, 0, 0, 0.75));
 }
-#hud .titleart .starthit:hover { background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 26px rgba(255, 80, 60, 0.7); }
-#hud .titleart .starthit:active { transform: scale(0.97); background: rgba(0, 0, 0, 0.15); }
+#hud .titlescreen .startbtn {
+  width: min(42vw, 380px); padding: 0; border: 0; background: none; line-height: 0;
+  transition: transform 0.12s ease, filter 0.12s ease;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+}
+#hud .titlescreen .startbtn img { width: 100%; height: auto; user-select: none; }
+#hud .titlescreen .startbtn:hover { transform: scale(1.05); filter: brightness(1.12) drop-shadow(0 0 22px rgba(255, 70, 50, 0.75)); }
+#hud .titlescreen .startbtn:active { transform: scale(0.97); }
 /* ปุ่มเสียงหน้าแรก: กรอบเหล็กเข้ม ไอคอนลำโพง แบบในภาพ */
 #hud.titlemode .sound {
   width: 56px; height: 56px; padding: 0; top: 16px; right: 18px; font-size: 0; border-radius: 10px;

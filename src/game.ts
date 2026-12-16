@@ -109,8 +109,9 @@ export class Game {
     this.city.setMood('title');
     this.city.showZone(false);
     this.cam.setEnabled(false);
-    this.cam.orbit = true; this.cam.orbitRadius = 30; this.cam.orbitHeight = 13;
-    this.cam.orbitLook.set(0, 0, 0);
+    // หมุนรอบลานกลาง ห่าง 26 สูง 21: อยู่ในวงตึกรอบลาน เห็นเมืองพังเป็นฉากหลัง ไม่ชนตึก
+    this.cam.orbit = true; this.cam.orbitRadius = 26; this.cam.orbitHeight = 11;
+    this.cam.orbitLook.set(0, 10, 0);   // มองค่อนข้างตรง เห็นตึกพังรอบลานมากกว่าพื้น
     const states: UnitState[] = [];
     [0, 1].forEach((team) => UNIT_KINDS.forEach((k, i) => {
       states.push(toState(8000 + team * 10 + i, k, team as 0 | 1, (i - 2) * 3, UNITS[k].flying ? SIM.droneHeight : 0,
