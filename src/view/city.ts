@@ -880,12 +880,6 @@ export class City {
     if (this.screenMode === 'off') {
       c.fillStyle = '#0d1016';
       c.fillRect(0, 0, W, H);
-    } else if (this.screenMode === 'peace') {
-      c.fillStyle = '#2f8de0';
-      c.fillRect(0, 0, W, H);
-      c.fillStyle = '#ffffff';
-      c.font = `800 84px ${CANVAS_FONT}`;
-      c.fillText('♥ PEACE ♥', W / 2, H / 2 + 4);
     } else {
       // news
       c.fillStyle = Math.floor(t * 6) % 2 === 0 ? '#c8102e' : '#8f0b20';

@@ -26,18 +26,12 @@ export const S = {
   tutorial: ['1. เลือกหุ่น', '2. วางบนพื้นสีฟ้า', '3. กดสู้!'],
   soundOn: '🔊 เสียง',
   soundOff: '🔇 ปิดเสียง',
-  removeHint: 'คลิกหุ่นของเราเพื่อเอาออก',
   fight: 'สู้!',
   clearAll: 'ล้างทั้งหมด',
-  noBudget: 'งบไม่พอ',
 
   win: 'ชนะ',
   lose: 'แพ้',
   draw: 'เสมอ',
-  nextLevel: 'ด่านถัดไป',
-  toEnding: 'ต่อไป',
-  retry: 'แก้ทีมแล้วลองใหม่',
-  rematch: 'สู้ใหม่',
 
   endingTitle: 'You saved the real world',
   endingSub: 'AI ไม่ได้เลือกสงคราม คนต่างหากที่เลือก',

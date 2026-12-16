@@ -57,14 +57,10 @@ export class Sfx {
     src.start(t);
   }
 
-  click(): void { if (this.gate('click', 0.03)) this.tone('square', 660, 660, 0.06, 0.25); }
   place(): void { if (this.gate('place', 0.03)) this.tone('triangle', 520, 880, 0.08); }
-  remove(): void { if (this.gate('remove', 0.03)) this.tone('triangle', 600, 300, 0.1); }
   hit(): void { if (this.gate('hit', 0.06)) { this.noise(1500, 0.08, 0.4); this.tone('square', 180, 90, 0.08, 0.25); } }
   shoot(): void { if (this.gate('shoot', 0.05)) this.tone('square', 1300, 400, 0.09, 0.12); }
   explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
-  smash(): void { if (this.gate('smash', 0.1)) { this.noise(400, 0.35, 0.7); this.tone('sine', 70, 35, 0.35, 0.6); } }
-  boing(): void { if (this.gate('boing', 0.1)) this.tone('sine', 300, 700, 0.25, 0.35); }
   win(): void {
     if (!this.gate('win', 0.5)) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.4, i * 0.12));
@@ -73,10 +69,5 @@ export class Sfx {
   lose(): void {
     if (!this.gate('lose', 0.5)) return;
     [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f, 0.24, 0.4, i * 0.22));
-  }
-  alarm(): void {
-    if (!this.gate('alarm', 0.3)) return;
-    this.tone('sawtooth', 880, 660, 0.25, 0.3);
-    this.tone('sawtooth', 880, 660, 0.25, 0.3, 0.3);
   }
 }

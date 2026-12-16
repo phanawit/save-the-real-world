@@ -23,7 +23,7 @@ export const CAMERA = {
   focus: { y: 11, dz: 14, pitch: -0.62, rate: 1.5 },
 } as const;
 
-export type ScreenMode = 'news' | 'off' | 'peace';
+export type ScreenMode = 'news' | 'off';
 
 export interface Look {
   skyTop: number;
@@ -74,7 +74,7 @@ export const LOOKS: Record<Atmosphere, Look> = {
     hemiSky: 0x6677bb, hemiGround: 0x15152a, hemiIntensity: 1.0,
     sun: 0xa8bcff, sunIntensity: 1.3, sunPos: [18, 40, 12],
     litWindows: 0, litColor: 0xffcf7a, glass: 0x1a2030,
-    lampOn: false, stars: true, smoke: true, screen: 'off', exposure: 1.1,
+    lampOn: false, stars: true, smoke: false, screen: 'off', exposure: 1.1,
   },
   ending: {
     skyTop: 0x4aa8f0, skyHorizon: 0xe4f4ff,
@@ -82,7 +82,7 @@ export const LOOKS: Record<Atmosphere, Look> = {
     hemiSky: 0xffffff, hemiGround: 0x9a8f78, hemiIntensity: 1.7,
     sun: 0xfff4de, sunIntensity: 2.8, sunPos: [20, 45, 25],
     litWindows: 0.75, litColor: 0xffe29a, glass: 0x9ab8cc,
-    lampOn: true, stars: false, smoke: false, screen: 'peace', exposure: 1.05,
+    lampOn: true, stars: false, smoke: false, screen: 'off', exposure: 1.05,
   },
 };
 

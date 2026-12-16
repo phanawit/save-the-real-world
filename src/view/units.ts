@@ -1,4 +1,4 @@
-// เครื่อง 3: ภาพหุ่นทุกตัว ท่าทาง (procedural) หลอดเลือด ฉากเปลี่ยนฝั่งและเต้น
+// ภาพหุ่นทุกตัว ท่าทาง (procedural) หลอดเลือด ฉากเปลี่ยนฝั่งและเต้น
 import * as THREE from 'three';
 import { UNITS, type UnitKind } from '../config';
 import type { Team } from '../sim/battle';

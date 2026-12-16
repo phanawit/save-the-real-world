@@ -24,8 +24,6 @@ export interface GameDeps {
   thumbs: Record<string, string>;
 }
 
-const DIGIT_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'];
-
 function toState(id: number, kind: UnitKind, team: 0 | 1, x: number, y: number, z: number, facing: number): UnitState {
   const hp = UNITS[kind].hp;
   return {
@@ -66,8 +64,8 @@ export class Game {
     this.hud = new Hud(document.body, {
       onStart: () => this.startGame(),
       onCard: (i) => this.pickCard(i),
-      onFight: () => { if (this.phase === 'place' && this.placed.length > 0) { this.sfx.click(); this.startBattle(); } },
-      onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.sfx.remove(); this.refreshPlace(); } },
+      onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
+      onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.refreshPlace(); } },
       onMute: () => { this.sfx.setMuted(!this.sfx.muted); this.hud.setMuted(this.sfx.muted); },
     }, d.thumbs);
 
@@ -82,7 +80,6 @@ export class Game {
     this.dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     this.dom.addEventListener('pointerleave', () => { this.mouseInside = false; });
     this.dom.addEventListener('pointerdown', (e) => this.onPointerDown(e));
-    window.addEventListener('keydown', (e) => this.onKey(e));
 
     this.goTitle();
   }
@@ -91,7 +88,6 @@ export class Game {
 
   private resetScene(): void {
     this.fx.clear();
-    this.fx.setConfetti(false);
     this.units.clear();
     this.battle = null;
     this.ring.visible = false;
@@ -122,7 +118,6 @@ export class Game {
 
   private startGame(): void {
     this.sfx.unlock();
-    this.sfx.click();
     this.levelIdx = 0;
     this.startLevel();
   }
@@ -136,7 +131,7 @@ export class Game {
     this.cam.orbit = false;
     this.cam.setEnabled(false);
     this.hud.showTitle(false); this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
-    this.hud.playCutscene(S.commands[this.levelIdx], () => this.sfx.alarm(), () => this.goPlace(false));
+    this.hud.playCutscene(S.commands[this.levelIdx], () => this.goPlace(false));
   }
 
   /** keepTeam=true: เก็บทีมเดิมและไม่รีเซ็ตกล้อง */
@@ -205,21 +200,20 @@ export class Game {
     if (outcome === 'blue') {
       this.sfx.win();
       this.units.startCelebration(true);
-      this.fx.setConfetti(true);
       let cx = 0, cz = 0;
       for (const u of b.units) { cx += u.x; cz += u.z; }
       const n = Math.max(1, b.units.length);
       this.cam.focusOn(cx / n, cz / n);
       const last = this.levelIdx >= LEVELS.length - 1;
-      this.hud.showResult('blue', last ? S.toEnding : S.nextLevel, 3200, () => {
+      this.hud.showResult('blue', 4500, () => {
         if (last) this.goEnding();
         else { this.levelIdx++; this.startLevel(); }
       });
     } else if (outcome === 'red') {
       this.sfx.lose();
-      this.hud.showResult('red', S.retry, 1200, () => this.goPlace(true));
+      this.hud.showResult('red', 2000, () => this.goPlace(true));
     } else {
-      this.hud.showResult('draw', S.rematch, 1200, () => this.startBattle());
+      this.hud.showResult('draw', 2000, () => this.startBattle());
     }
   }
 
@@ -247,10 +241,9 @@ export class Game {
     states.push(toState(7200, 'giant', 0, 0, 0, 0, 0));
     this.units.sync(states);
     this.units.danceAll();
-    this.fx.setConfetti(true);
     this.sfx.win();
     this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
-    this.hud.showEnding(true, () => { this.sfx.click(); this.goTitle(); });
+    this.hud.showEnding(true, () => this.goTitle());
   }
 
   // ======================= อินพุต =======================
@@ -259,16 +252,9 @@ export class Game {
     if (this.phase !== 'place') return;
     const kind = UNIT_KINDS[i];
     if (!kind) return;
-    if (this.selected === kind) { this.selected = null; this.sfx.click(); }
-    else if (UNITS[kind].cost > this.budgetLeft()) { this.hud.toast(S.noBudget); }
-    else { this.selected = kind; this.sfx.click(); }
+    if (UNITS[kind].cost > this.budgetLeft()) return;   // การ์ดสีเทา เลือกไม่ได้
+    this.selected = kind;
     this.updateHudPlace();
-  }
-
-  private onKey(e: KeyboardEvent): void {
-    if (e.repeat) return;
-    const i = DIGIT_CODES.indexOf(e.code);
-    if (i >= 0) this.pickCard(i);
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -323,14 +309,12 @@ export class Game {
     const hit = this.hitPlaced();
     if (hit) {
       this.placed = this.placed.filter((p) => p !== hit);
-      this.sfx.remove();
       this.refreshPlace();
       return;
     }
-    if (!this.selected) { this.hud.toast(S.tutorial[0]); return; }
+    if (!this.selected) return;
     const kind = this.selected;
-    if (UNITS[kind].cost > this.budgetLeft()) { this.hud.toast(S.noBudget); return; }
-    if (!this.canPlace(kind, g.x, g.z)) { this.hud.toast(S.tutorial[1]); return; }
+        if (!this.canPlace(kind, g.x, g.z)) return;   // นอกเขต งบไม่พอ หรือทับตัวอื่น
     this.placed.push({ id: this.nextId++, kind, x: g.x, z: g.z });
     this.sfx.place();
     if (UNITS[kind].cost > this.budgetLeft()) this.selected = null;
@@ -362,9 +346,9 @@ export class Game {
             if (b.getUnit(ev.id)?.kind === 'gunner') this.sfx.shoot();
             break;
           case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
-          case 'die': this.units.onDie(ev.id); this.sfx.boing(); break;
+          case 'die': this.units.onDie(ev.id); break;
           case 'explode': this.fx.explosion(ev.x, ev.z, ev.r); this.sfx.explode(); break;
-          case 'smash': this.fx.smash(ev.x, ev.z, ev.r); this.sfx.smash(); break;
+          case 'smash': this.fx.smash(ev.x, ev.z, ev.r); break;   // เสียงตีมาจาก event hit
         }
       }
     }

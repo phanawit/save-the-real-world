@@ -1,14 +1,10 @@
 import * as THREE from 'three';
-import { SIM } from '../config';
 import type { HitCause, Projectile } from '../sim/battle';
 
 /** ฟิลด์ของ projectile ที่ฝั่งภาพต้องใช้ (Projectile ของ sim ใช้แทนได้ตรงๆ) */
 export type ProjectileView = Pick<Projectile, 'id' | 'kind' | 'team' | 'x' | 'y' | 'z' | 'tx' | 'ty' | 'tz'>;
 
 const POOL_SIZE = 420;
-const CONFETTI_RATE = 70;
-const CONFETTI_MAX = 420;
-const CONFETTI_COLORS = [0xff5a5f, 0xffc93c, 0x4fd18b, 0x4f9cf0, 0xb57cff, 0xffffff];
 const BULLET_COLORS = [0x8ff0ff, 0xffa04d] as const;
 
 interface Particle {
@@ -49,7 +45,6 @@ interface SpawnOpts {
 }
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
-const pick = <T>(arr: readonly T[], fallback: T): T => arr[Math.floor(Math.random() * arr.length)] ?? fallback;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -61,14 +56,11 @@ export class Effects {
   readonly root = new THREE.Group();
   private pool: Particle[] = [];
   private cursor = 0;
-  private confettiOn = false;
-  private confettiAcc = 0;
 
   private geoPuff = new THREE.IcosahedronGeometry(1, 1);
   private geoStar = new THREE.OctahedronGeometry(1, 0);
   private geoRingFlat: THREE.RingGeometry;
   private geoRingUp = new THREE.RingGeometry(0.78, 1, 28);
-  private geoPaper = new THREE.PlaneGeometry(1, 0.6);
 
   private bulletGeo = new THREE.CapsuleGeometry(0.07, 0.16, 3, 6);
   private bulletMats: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] = [
@@ -83,38 +75,10 @@ export class Effects {
   private seen = new Set<number>();
   private dir = new THREE.Vector3();
 
-  /**
-   * กระดาษสีไม่จาง จึงรวมเป็น InstancedMesh ก้อนเดียว (1 draw call)
-   * แยกจาก pool อนุภาค เพราะ 300+ ชิ้นแบบ mesh ละชิ้นทำให้เรนเดอร์ช้าลง ~15 ms
-   */
-  private confetti: THREE.InstancedMesh;
-  /** ต่อชิ้น: x y z vx vy vz rx ry rz srx sry srz age life (14 ค่า) */
-  private cf = new Float32Array(CONFETTI_MAX * 14);
-  private cfActive = new Uint8Array(CONFETTI_MAX);
-  private cfCursor = 0;
-  private cfObj = new THREE.Object3D();
-  private tmpColor = new THREE.Color();
-
   constructor(scene: THREE.Scene) {
     this.geoRingFlat = new THREE.RingGeometry(0.78, 1, 32);
     this.geoRingFlat.rotateX(-Math.PI / 2);
     scene.add(this.root);
-
-    this.confetti = new THREE.InstancedMesh(
-      this.geoPaper,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-      CONFETTI_MAX,
-    );
-    this.confetti.frustumCulled = false;
-    this.confetti.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-    const c = new THREE.Color();
-    for (let i = 0; i < CONFETTI_MAX; i++) {
-      this.confetti.setMatrixAt(i, hidden);
-      this.confetti.setColorAt(i, c.setHex(pick(CONFETTI_COLORS, 0xffffff)));
-    }
-    this.confetti.visible = false;
-    this.root.add(this.confetti);
 
     for (let i = 0; i < POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -307,21 +271,7 @@ export class Effects {
     }
   }
 
-  setConfetti(on: boolean): void {
-    this.confettiOn = on;
-    if (!on) this.confettiAcc = 0;
-  }
-
   update(dt: number): void {
-    if (this.confettiOn) {
-      this.confettiAcc += dt * CONFETTI_RATE;
-      while (this.confettiAcc >= 1) {
-        this.confettiAcc -= 1;
-        this.spawnConfetti();
-      }
-    }
-    if (this.confetti.visible) this.updateConfetti(dt);
-
     for (const p of this.pool) {
       if (!p.active) continue;
       p.age += dt;
@@ -353,104 +303,14 @@ export class Effects {
   }
 
   clear(): void {
-    this.confettiOn = false;
-    this.confettiAcc = 0;
     for (const p of this.pool) {
       p.active = false;
       p.mesh.visible = false;
     }
-    this.clearConfetti();
     for (const [id, mesh] of this.projMeshes) this.releaseProjectile(id, mesh);
   }
 
   // ---------------------------------------------------------------------------
-
-  private spawnConfetti(): void {
-    const hw = SIM.arenaHalfWidth;
-    const hl = SIM.arenaHalfLength;
-    // หาช่องว่าง ถ้าเต็มใช้ช่องถัดไปแบบวน
-    let i = this.cfCursor;
-    for (let k = 0; k < CONFETTI_MAX; k++) {
-      const j = (this.cfCursor + k) % CONFETTI_MAX;
-      if (!this.cfActive[j]) {
-        i = j;
-        break;
-      }
-    }
-    this.cfCursor = (i + 1) % CONFETTI_MAX;
-    const y = rand(14, 18);
-    const fall = rand(3.2, 4.2);
-    const o = i * 14;
-    const f = this.cf;
-    f[o] = rand(-hw, hw);
-    f[o + 1] = y;
-    f[o + 2] = rand(-hl, hl);
-    f[o + 3] = rand(-0.4, 0.4);
-    f[o + 4] = -fall;
-    f[o + 5] = rand(-0.4, 0.4);
-    f[o + 6] = Math.random() * Math.PI;
-    f[o + 7] = Math.random() * Math.PI;
-    f[o + 8] = Math.random() * Math.PI;
-    f[o + 9] = rand(-7, 7);
-    f[o + 10] = rand(-7, 7);
-    f[o + 11] = rand(-7, 7);
-    f[o + 12] = 0;
-    f[o + 13] = y / fall + 0.6; // ตกถึงพื้นแล้วค้างแป๊บหนึ่ง
-    this.cfActive[i] = 1;
-    this.confetti.setColorAt(i, this.tmpColor.setHex(pick(CONFETTI_COLORS, 0xffffff)));
-    if (this.confetti.instanceColor) this.confetti.instanceColor.needsUpdate = true;
-    this.confetti.visible = true;
-  }
-
-  private updateConfetti(dt: number): void {
-    const f = this.cf;
-    const obj = this.cfObj;
-    let any = false;
-    for (let i = 0; i < CONFETTI_MAX; i++) {
-      if (!this.cfActive[i]) continue;
-      const o = i * 14;
-      f[o + 12]! += dt;
-      if (f[o + 12]! >= f[o + 13]!) {
-        this.cfActive[i] = 0;
-        obj.scale.setScalar(0);
-      } else {
-        any = true;
-        if (f[o + 1]! > 0.03) {
-          f[o]! += f[o + 3]! * dt;
-          f[o + 1]! += f[o + 4]! * dt;
-          f[o + 2]! += f[o + 5]! * dt;
-          f[o + 6]! += f[o + 9]! * dt;
-          f[o + 7]! += f[o + 10]! * dt;
-          f[o + 8]! += f[o + 11]! * dt;
-          if (f[o + 1]! <= 0.03) {
-            // ถึงพื้น: นอนราบ
-            f[o + 1] = 0.03;
-            f[o + 6] = -Math.PI / 2;
-            f[o + 8] = 0;
-          }
-        }
-        obj.position.set(f[o]!, f[o + 1]!, f[o + 2]!);
-        obj.rotation.set(f[o + 6]!, f[o + 7]!, f[o + 8]!);
-        obj.scale.setScalar(0.16);
-      }
-      obj.updateMatrix();
-      this.confetti.setMatrixAt(i, obj.matrix);
-    }
-    this.confetti.instanceMatrix.needsUpdate = true;
-    this.confetti.visible = any || this.confettiOn;
-  }
-
-  private clearConfetti(): void {
-    const hidden = this.cfObj;
-    hidden.scale.setScalar(0);
-    hidden.updateMatrix();
-    for (let i = 0; i < CONFETTI_MAX; i++) {
-      this.cfActive[i] = 0;
-      this.confetti.setMatrixAt(i, hidden.matrix);
-    }
-    this.confetti.instanceMatrix.needsUpdate = true;
-    this.confetti.visible = false;
-  }
 
   /** หยิบอนุภาคว่างจาก pool (ถ้าเต็ม ใช้ตัวถัดไปแบบวน) */
   private take(): Particle {

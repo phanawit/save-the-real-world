@@ -39,14 +39,10 @@ export class Hud {
   private cards: HTMLElement[] = [];
   private fightBtn: HTMLButtonElement;
   private clearBtn: HTMLButtonElement;
-  private removeHint: HTMLElement;
-  private toastEl: HTMLElement;
-  private toastTimer = 0;
   private titleEl: HTMLElement;
   private cutsceneEl: HTMLElement | null = null;
   private cutTimers: number[] = [];
   private resultText: HTMLElement;
-  private resultBtn: HTMLButtonElement;
   private resultTimer = 0;
   private endingEl: HTMLElement;
   private endingBtn: HTMLButtonElement;
@@ -73,8 +69,6 @@ export class Hud {
 
     // แถบล่าง
     this.build = el('div', 'build hidden', this.root);
-    this.removeHint = el('div', 'removehint hidden', this.build, S.removeHint);
-    this.toastEl = el('div', 'toast hidden', this.root);
     const cards = el('div', 'cards', this.build);
     UNIT_KINDS.forEach((k, i) => {
       const c = el('div', 'card', cards);
@@ -103,7 +97,6 @@ export class Hud {
 
     // ผล
     this.resultText = el('div', 'resulttext hidden', this.root);
-    this.resultBtn = el('button', 'resultbtn hidden', this.root);
 
     // ฉากจบ
     this.endingEl = el('div', 'ending hidden', this.root);
@@ -126,8 +119,8 @@ export class Hud {
   showTitle(on: boolean): void { this.titleEl.classList.toggle('hidden', !on); }
 
   // ---------- ฉากคนสั่ง AI ----------
-  /** เล่นฉาก 3 วินาที คลิกข้ามได้ onAlarm เรียกตอนกดปุ่ม onDone เรียกตอนจบ */
-  playCutscene(command: string, onAlarm: () => void, onDone: () => void): void {
+  /** เล่นฉาก 3 วินาที คลิกข้ามได้ onDone เรียกตอนจบ */
+  playCutscene(command: string, onDone: () => void): void {
     this.stopCutscene();
     const root = el('div', 'cutscene', this.root);
     this.cutsceneEl = root;
@@ -146,12 +139,9 @@ export class Hud {
     const flash = el('div', 'flash', root);
 
     let finished = false;
-    let alarmed = false;
-    const alarm = (): void => { if (!alarmed) { alarmed = true; onAlarm(); } };
     const finish = (): void => {
       if (finished) return;
       finished = true;
-      alarm();
       this.stopCutscene();
       onDone();
     };
@@ -165,7 +155,6 @@ export class Hud {
     at(2050, () => {
       btn.classList.add('press');
       flash.classList.add('on');
-      alarm();
     });
     at(3000, finish);
     root.addEventListener('click', finish);
@@ -204,7 +193,6 @@ export class Hud {
     this.fightBtn.classList.toggle('ready', b.canFight);
     this.clearBtn.disabled = !b.hasPlaced;
     this.clearBtn.style.opacity = b.hasPlaced ? '1' : '0.5';
-    this.removeHint.classList.toggle('hidden', !b.hasPlaced);
 
     this.tutorial.classList.toggle('hidden', b.tutorial === null);
     if (b.tutorial !== null) {
@@ -217,27 +205,18 @@ export class Hud {
 
   hideTutorial(): void { this.tutorial.classList.add('hidden'); }
 
-  toast(msg: string): void {
-    this.toastEl.textContent = msg;
-    this.toastEl.classList.remove('hidden');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('hidden'), 1200);
-  }
-
   // ---------- ผล ----------
-  showResult(outcome: 'blue' | 'red' | 'draw', btnLabel: string, delayMs: number, onClick: () => void): void {
+  /** แสดงแค่ ชนะ / แพ้ / เสมอ แล้วไปต่อเองหลัง delayMs */
+  showResult(outcome: 'blue' | 'red' | 'draw', delayMs: number, onDone: () => void): void {
     this.hideResult();
     this.resultText.textContent = outcome === 'blue' ? S.win : outcome === 'red' ? S.lose : S.draw;
     this.resultText.className = `resulttext ${outcome}`;
-    this.resultBtn.textContent = btnLabel;
-    this.resultBtn.onclick = () => { this.hideResult(); onClick(); };
-    this.resultTimer = window.setTimeout(() => this.resultBtn.classList.remove('hidden'), delayMs);
+    this.resultTimer = window.setTimeout(() => { this.hideResult(); onDone(); }, delayMs);
   }
 
   hideResult(): void {
     clearTimeout(this.resultTimer);
     this.resultText.classList.add('hidden');
-    this.resultBtn.classList.add('hidden');
   }
 
   // ---------- ฉากจบ ----------

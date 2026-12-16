@@ -10,8 +10,7 @@ import { CameraController } from './view/camera';
 import { City } from './view/city';
 import { Effects } from './view/effects';
 import { UnitViews } from './view/units';
-import { preloadUnitAssets } from './view/assets';
-import { renderThumbnails } from './view/models';
+import { loadUnitModels, renderThumbnails } from './view/models';
 
 declare global {
   interface Window { __game?: Game; __render?: () => void; __renderer?: THREE.WebGLRenderer }
@@ -19,10 +18,6 @@ declare global {
 
 async function main(): Promise<void> {
   const app = document.getElementById('app')!;
-
-  const sandbox = new URLSearchParams(location.search).get('sandbox');
-  if (sandbox === 'world') { (await import('./sandbox/world')).start(app); return; }
-  if (sandbox === 'units') { (await import('./sandbox/units')).start(app); return; }
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
@@ -37,7 +32,7 @@ async function main(): Promise<void> {
   loading.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
     'color:#fff;font:700 28px "Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif;background:#07080c;z-index:50';
   document.body.appendChild(loading);
-  try { await preloadUnitAssets(); } catch { /* ใช้รูปทรงพื้นฐานแทน */ }
+  await loadUnitModels();
   loading.remove();
 
   const scene = new THREE.Scene();

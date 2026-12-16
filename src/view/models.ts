@@ -1,10 +1,62 @@
-// เครื่อง 3: สร้างภาพหุ่น (รูปทรงพื้นฐาน หรือโมเดล glTF จาก assets.ts) ให้อยู่ในรูป UnitModel เดียวกัน
+// สร้างภาพหุ่น: รูปทรงพื้นฐานของ Three.js หรือไฟล์ .glb (ดู GLB_FILES ด้านล่าง)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import type { UnitKind } from '../config';
 import type { Team } from '../sim/battle';
-import { getUnitAsset, type UnitAsset } from './assets';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- เปลี่ยนเป็นไฟล์ .glb: แก้แค่ตรงนี้ ----------
+// วางไฟล์ไว้ใน public/models/ แล้วใส่ชื่อไฟล์ เช่น { puncher: 'puncher.glb' }
+// ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · วัสดุชื่อ "Paint" จะถูกย้อมสีทีม
+const GLB_FILES: Partial<Record<UnitKind, string>> = {};
+
+interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number }
+const glbCache = new Map<UnitKind, UnitAsset>();
+
+/** โหลดไฟล์ใน GLB_FILES (ไม่มีไฟล์ = ไม่ทำอะไร) ไฟล์ที่โหลดไม่ได้ใช้รูปทรงพื้นฐานแทน */
+export async function loadUnitModels(): Promise<void> {
+  const loader = new GLTFLoader();
+  await Promise.all((Object.entries(GLB_FILES) as [UnitKind, string][]).map(async ([kind, file]) => {
+    try {
+      const gltf = await loader.loadAsync(import.meta.env.BASE_URL + 'models/' + file);
+      glbCache.set(kind, prepareGlb(kind, gltf.scene));
+    } catch (e) {
+      console.warn(`${kind}: โหลด ${file} ไม่ได้ ใช้รูปทรงพื้นฐานแทน`, e);
+    }
+  }));
+}
+function getUnitAsset(kind: UnitKind, _team: Team): UnitAsset | null { return glbCache.get(kind) ?? null; }
+
+/** ย่อให้สูงเท่ารูปทรงพื้นฐาน วางฐานกลางที่ (0,0,0) แปลงวัสดุเป็น Lambert */
+function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
+  const height = PRIMITIVE_HEIGHT[kind];
+  const box = new THREE.Box3().setFromObject(scene, true);
+  const s = height / Math.max(1e-6, box.max.y - box.min.y);
+  const fit = new THREE.Group();
+  fit.scale.setScalar(s);
+  fit.position.set(-((box.min.x + box.max.x) / 2) * s, -box.min.y * s, -((box.min.z + box.max.z) / 2) * s);
+  fit.add(scene);
+  const template = new THREE.Group();
+  template.add(fit);
+  let triangles = 0;
+  template.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    const g = mesh.geometry;
+    triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const conv = (m: THREE.Material): THREE.MeshLambertMaterial => {
+      const src = m as THREE.MeshStandardMaterial;
+      const l = new THREE.MeshLambertMaterial({ color: src.color ?? 0xffffff, map: src.map ?? null });
+      l.name = m.name;
+      return l;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material);
+  });
+  template.updateMatrixWorld(true);
+  return { template, height, tint: 'Paint', triangles: Math.round(triangles) };
+}
 
 /** ขยายภาพหุ่นให้อ่านง่าย ไม่มีผลกับ sim */
 export const VISUAL_SCALE = 1.3;
