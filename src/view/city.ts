@@ -44,8 +44,6 @@ const SCREEN = { x: 0, y: 14, z: -25.85, w: 12, h: 6 };
 const CITY_FILE = 'models/city.glb';
 /** ลานกลางในไฟล์กว้าง 30×30 · ขยายให้ยาวเท่าสนาม 32 */
 const CITY_SCALE = 16 / 15;
-/** จอข่าวปลอม (ด่าน 1) บนหน้าตึกแลนด์มาร์กหลังฝั่งศัตรู */
-const MAP_SCREEN = { x: 0, y: 17, z: -32.2, w: 12, h: 6 };
 
 /** โหลดแผนที่เมือง ไม่ได้ = null (ใช้เมืองที่สร้างจากโค้ดแทน) */
 export async function loadCityModel(): Promise<THREE.Object3D | null> {
@@ -154,7 +152,8 @@ export class City {
 
   private zone: THREE.Group;
   private zoneMat: THREE.MeshBasicMaterial;
-  private screenPos = SCREEN;
+  /** แผนที่จากไฟล์ไม่มีจอข่าวบนตึก */
+  private hasScreen = true;
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cityModel: THREE.Object3D | null = null) {
     this.scene = scene;
@@ -205,7 +204,7 @@ export class City {
     this.buildStars();
     if (cityModel) {
       this.addCityModel(cityModel);
-      this.screenPos = MAP_SCREEN;
+      this.hasScreen = false;
     } else {
       this.buildGround();
       const buildings = this.layoutBuildings();
@@ -227,7 +226,7 @@ export class City {
     this.screenCtx = ctx;
     this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    this.buildScreen();
+    if (this.hasScreen) this.buildScreen();
 
     // ---- เขตวางหุ่น ----
     this.zoneMat = new THREE.MeshBasicMaterial({
@@ -916,7 +915,6 @@ export class City {
   }
 
   private buildScreen(): void {
-    const SCREEN = this.screenPos;
     const frame = new THREE.Mesh(
       new THREE.PlaneGeometry(SCREEN.w + 0.6, SCREEN.h + 0.6),
       new THREE.MeshLambertMaterial({ color: 0x15171c }),
