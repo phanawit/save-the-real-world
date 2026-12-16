@@ -127,13 +127,13 @@ function lockRootMotion(clip: THREE.AnimationClip): void {
  * lead   = เริ่มเล่นก่อนจังหวะโดนกี่วินาที (ท่าง้าง)
  * follow = เล่นต่อหลังจังหวะโดนกี่วินาที แล้วกลับท่าเดิน/ยืน
  * speed  = ความเร็วเล่น (ตีถี่ต้องเร่ง)
- * hold   = เล็งค้างไว้ที่จังหวะโดนตลอดช่วงที่ยังยิงอยู่ (มือปืน)
+ * hold   = ระหว่างนัดค้างท่าไว้ที่ท้ายช่วง (เล็งค้าง) แทนการกลับท่าเดิน · ทุกนัดเล่นช่วงยิงซ้ำ (มือปืน)
  */
 interface AttackCfg { hits: number[]; lead: number; follow: number; speed: number; hold?: boolean }
 const ATTACK_CFG: Partial<Record<UnitKind, AttackCfg>> = {
   giant: { hits: [1.85], lead: 0.45, follow: 1.1, speed: 2.5 },          // ยกสองมือทุบ
   puncher: { hits: [1.16, 1.52], lead: 0.2, follow: 0.2, speed: 1.4 },   // หมัดซ้าย แล้วหมัดขวา
-  gunner: { hits: [1.0], lead: 0.8, follow: 0, speed: 2.2, hold: true }, // ยกแขนเล็งแล้วค้างไว้
+  gunner: { hits: [0.8], lead: 0.15, follow: 2.0, speed: 5.0, hold: true }, // ชี้ปืนไปข้างหน้า สะบัดตอนยิงทุกนัด แล้วเล็งค้าง
   shield: { hits: [2.2], lead: 0.6, follow: 0.4, speed: 2.0 },          // ง้างโล่แล้วกระแทกไปข้างหน้า
 };
 /** มือปืนเลิกเล็ง ถ้าไม่ได้ยิงนานเท่านี้ (วินาที) */
@@ -175,7 +175,6 @@ function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationCl
     attack() {
       if (!atk) return;
       sinceAttack = 0;
-      if (cfg.hold && aiming) return;   // เล็งค้างอยู่แล้ว ยิงต่อได้เลย
       const hit = cfg.hits[hitIdx % cfg.hits.length];
       hitIdx++;
       const start = Math.max(0, hit - cfg.lead);
@@ -185,7 +184,7 @@ function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationCl
       atk.timeScale = cfg.speed;
       atk.setEffectiveWeight(1);
       atk.play();
-      if (walk) atk.crossFadeFrom(walk, 0.08, false);
+      if (walk && !aiming) atk.crossFadeFrom(walk, 0.08, false);   // เล็งค้างอยู่แล้วไม่ต้องเกลี่ยจากท่าเดิน
       atkLeft = (hit - start + cfg.follow) / cfg.speed;
       aiming = !!cfg.hold;
     },
