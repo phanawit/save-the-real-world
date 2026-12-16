@@ -134,13 +134,14 @@ export class UnitViews {
       if (!v.dead) {
         this.beginDance(v);
         if (convertRed && v.team === 1 && v.look === 'red') v.convertT = 0.6 + 0.5;
-      } else if (convertRed) {
+      } else if (convertRed && v.team === 0) {
+        // ชนะ: หุ่นฝั่งเราที่ล้มลุกขึ้นมาฉลอง · ศัตรูที่ล้มนอนต่อ (ชนะศึก ไม่เปลี่ยนฝั่ง)
         v.mode = 'wait';
-        v.waitT = 0.6 + (v.team === 1 ? 0.5 : 0) + order * 0.08;
-        v.convert = v.team === 1;
+        v.waitT = 0.6 + order * 0.08;
+        v.convert = false;
         order++;
       }
-      // convertRed = false (แพ้): ตัวที่ล้มนอนต่อ
+      // แพ้: ตัวที่ล้มนอนต่อทั้งหมด
     }
   }
 
