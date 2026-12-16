@@ -1,9 +1,10 @@
-/** เสียงด้วย Web Audio ล้วน ไม่มีไฟล์เสียง */
+/** เสียงด้วย Web Audio · เสียงยิงใช้ไฟล์ public/sfx/laser.wav ที่เหลือสร้างเอง */
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private last = new Map<string, number>();
+  private laser: AudioBuffer | null = null;
 
   unlock(): void {
     if (!this.ctx) {
@@ -13,8 +14,28 @@ export class Sfx {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.5;
       this.master.connect(this.ctx.destination);
+      void this.loadLaser(this.ctx);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  private async loadLaser(c: AudioContext): Promise<void> {
+    try {
+      const res = await fetch(import.meta.env.BASE_URL + 'sfx/laser.wav');
+      this.laser = await c.decodeAudioData(await res.arrayBuffer());
+    } catch {
+      this.laser = null;   // โหลดไม่ได้: ใช้เสียงสังเคราะห์แทน
+    }
+  }
+
+  private play(buf: AudioBuffer, vol: number): void {
+    const c = this.ctx!;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(this.master!);
+    src.start();
   }
 
   setMuted(m: boolean): void {
@@ -59,7 +80,11 @@ export class Sfx {
 
   place(): void { if (this.gate('place', 0.03)) this.tone('triangle', 520, 880, 0.08); }
   hit(): void { if (this.gate('hit', 0.06)) { this.noise(1500, 0.08, 0.4); this.tone('square', 180, 90, 0.08, 0.25); } }
-  shoot(): void { if (this.gate('shoot', 0.05)) this.tone('square', 1300, 400, 0.09, 0.12); }
+  shoot(): void {
+    if (!this.gate('shoot', 0.08)) return;
+    if (this.laser) this.play(this.laser, 0.55);
+    else this.tone('square', 1300, 400, 0.09, 0.12);
+  }
   explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
   win(): void {
     if (!this.gate('win', 0.5)) return;
