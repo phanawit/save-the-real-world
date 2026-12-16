@@ -1,4 +1,4 @@
-/** เสียงด้วย Web Audio · เสียงยิง (laser.wav) และยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · กด START (start.wav) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
@@ -6,6 +6,17 @@ export class Sfx {
   private last = new Map<string, number>();
   private laser: AudioBuffer | null = null;
   private smashBuf: AudioBuffer | null = null;
+  private startBuf: AudioBuffer | null = null;
+
+  constructor() {
+    // โหลดไฟล์เสียงตั้งแต่เปิดหน้า (ถอดรหัสด้วย OfflineAudioContext ไม่ต้องรอผู้เล่นกด) ให้เสียงปุ่ม START พร้อมตั้งแต่คลิกแรก
+    const OAC = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+    if (!OAC) return;
+    const dec = new OAC(1, 1, 44100);
+    void this.loadFile(dec, 'laser.wav').then((b) => { this.laser = b; });
+    void this.loadFile(dec, 'smash.wav').then((b) => { this.smashBuf = b; });
+    void this.loadFile(dec, 'start.wav').then((b) => { this.startBuf = b; });
+  }
 
   unlock(): void {
     if (!this.ctx) {
@@ -15,14 +26,12 @@ export class Sfx {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.5;
       this.master.connect(this.ctx.destination);
-      void this.loadFile(this.ctx, 'laser.wav').then((b) => { this.laser = b; });
-      void this.loadFile(this.ctx, 'smash.wav').then((b) => { this.smashBuf = b; });
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
   /** โหลดไฟล์เสียง โหลดไม่ได้คืน null (ใช้เสียงสังเคราะห์แทน) */
-  private async loadFile(c: AudioContext, file: string): Promise<AudioBuffer | null> {
+  private async loadFile(c: BaseAudioContext, file: string): Promise<AudioBuffer | null> {
     try {
       const res = await fetch(import.meta.env.BASE_URL + 'sfx/' + file);
       return await c.decodeAudioData(await res.arrayBuffer());
@@ -89,6 +98,13 @@ export class Sfx {
     else this.tone('square', 1300, 400, 0.09, 0.12);
   }
   explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
+  /** กดปุ่ม START หน้าแรก */
+  start(): void {
+    if (!this.gate('start', 0.1)) return;
+    if (this.startBuf) this.play(this.startBuf, 0.8);
+    else this.tone('square', 660, 660, 0.06, 0.25);
+  }
+
   /** ยักษ์ทุบพื้น */
   smash(): void {
     if (!this.gate('smash', 0.15)) return;

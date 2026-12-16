@@ -119,6 +119,7 @@ export class Game {
 
   private startGame(): void {
     this.sfx.unlock();
+    this.sfx.start();
     this.levelIdx = 0;
     this.startLevel();
   }
