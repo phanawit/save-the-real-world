@@ -7,7 +7,7 @@ export type Atmosphere = Mood | 'ending' | 'title';
 export const CAMERA = {
   fov: 56,
   near: 0.1,
-  far: 700,
+  far: 230,   // หมอกไกลสุด 210 · ไกลกว่านี้มองไม่เห็นอยู่แล้ว ไม่ต้องวาด
   startPos: { x: 0, y: 23, z: 29.5 },
   startYaw: 0,
   startPitch: -0.76,

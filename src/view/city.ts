@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SIM, PLACE_ZONE } from '../config';
 import { makeRng } from '../sim/battle';
 import { S } from '../strings';
@@ -37,6 +39,26 @@ interface Building {
 
 /** จอข่าว */
 const SCREEN = { x: 0, y: 14, z: -25.85, w: 12, h: 6 };
+
+// ---------- แผนที่เมืองจากไฟล์ (public/models/city.glb) ----------
+const CITY_FILE = 'models/city.glb';
+/** ลานกลางในไฟล์กว้าง 30×30 · ขยายให้ยาวเท่าสนาม 32 */
+const CITY_SCALE = 16 / 15;
+/** จอข่าวปลอม (ด่าน 1) บนหน้าตึกแลนด์มาร์กหลังฝั่งศัตรู */
+const MAP_SCREEN = { x: 0, y: 17, z: -32.2, w: 12, h: 6 };
+
+/** โหลดแผนที่เมือง ไม่ได้ = null (ใช้เมืองที่สร้างจากโค้ดแทน) */
+export async function loadCityModel(): Promise<THREE.Object3D | null> {
+  try {
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await loader.loadAsync(import.meta.env.BASE_URL + CITY_FILE);
+    return gltf.scene;
+  } catch (e) {
+    console.warn('[city] โหลดแผนที่ไม่ได้ ใช้เมืองแบบเดิม', e);
+    return null;
+  }
+}
 const SMOKE_SPOTS: [number, number][] = [
   [-38, -62],
   [34, -70],
@@ -132,8 +154,9 @@ export class City {
 
   private zone: THREE.Group;
   private zoneMat: THREE.MeshBasicMaterial;
+  private screenPos = SCREEN;
 
-  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cityModel: THREE.Object3D | null = null) {
     this.scene = scene;
     this.renderer = renderer;
     scene.add(this.root);
@@ -172,7 +195,7 @@ export class City {
     this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
     this.skyTex.colorSpace = THREE.SRGBColorSpace;
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(300, 24, 16),
+      new THREE.SphereGeometry(220, 24, 16),   // ต้องอยู่ในระยะกล้อง (far 230)
       new THREE.MeshBasicMaterial({ map: this.skyTex, side: THREE.BackSide, fog: false, depthWrite: false }),
     );
     sky.renderOrder = -10;
@@ -180,14 +203,19 @@ export class City {
     this.root.add(sky);
 
     this.buildStars();
-    this.buildGround();
-    const buildings = this.layoutBuildings();
-    this.buildBuildings(buildings);
-    this.buildWindows(buildings);
-    this.buildTrees();
-    this.buildLamps();
-    this.buildCars();
-    this.buildBenches();
+    if (cityModel) {
+      this.addCityModel(cityModel);
+      this.screenPos = MAP_SCREEN;
+    } else {
+      this.buildGround();
+      const buildings = this.layoutBuildings();
+      this.buildBuildings(buildings);
+      this.buildWindows(buildings);
+      this.buildTrees();
+      this.buildLamps();
+      this.buildCars();
+      this.buildBenches();
+    }
     this.buildSmoke();
 
     // ---- จอข่าว ----
@@ -599,6 +627,7 @@ export class City {
   }
 
   private applyWindows(L: Look): void {
+    if (!this.windows) return;   // แผนที่จากไฟล์ไม่มีหน้าต่างแยก
     const lit = new THREE.Color(L.litColor);
     const glass = new THREE.Color(L.glass);
     const m = this.windows;
@@ -823,9 +852,9 @@ export class City {
       const theta = u * Math.PI * 2;
       const y = 0.06 + v * 0.94; // ครึ่งบน
       const rr = Math.sqrt(1 - y * y);
-      pos[i * 3] = Math.cos(theta) * rr * 280;
-      pos[i * 3 + 1] = y * 280;
-      pos[i * 3 + 2] = Math.sin(theta) * rr * 280;
+      pos[i * 3] = Math.cos(theta) * rr * 210;   // ในระยะกล้อง (far 230) และในโดมฟ้า
+      pos[i * 3 + 1] = y * 210;
+      pos[i * 3 + 2] = Math.sin(theta) * rr * 210;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -856,7 +885,38 @@ export class City {
   // ===========================================================================
   // จอข่าว
 
+  /** วางแผนที่: ขยาย รับเงา แปลงวัสดุเป็น Lambert (แสงแบบเดียวกับหุ่น) */
+  private addCityModel(model: THREE.Object3D): void {
+    model.scale.setScalar(CITY_SCALE);
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      // เมืองรวมเป็นชิ้นใหญ่ไม่กี่ชิ้น: ถ้าทอดเงาจะต้องวาดทั้งเมืองซ้ำในรอบเงา (ช้าเกือบเท่าตัว)
+      // ให้รับเงาอย่างเดียว เงาของหุ่นยังตกบนลานเหมือนเดิม
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      const conv = (m: THREE.Material): THREE.Material => {
+        const src = m as THREE.MeshStandardMaterial;
+        const l = new THREE.MeshLambertMaterial({
+          color: src.color ?? 0xffffff,
+          map: src.map ?? null,
+          normalMap: src.normalMap ?? null,
+          vertexColors: src.vertexColors,
+          transparent: src.transparent,
+          alphaTest: src.alphaTest,
+          side: src.side,
+        });
+        l.name = m.name;
+        m.dispose();
+        return l;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material);
+    });
+    this.root.add(model);
+  }
+
   private buildScreen(): void {
+    const SCREEN = this.screenPos;
     const frame = new THREE.Mesh(
       new THREE.PlaneGeometry(SCREEN.w + 0.6, SCREEN.h + 0.6),
       new THREE.MeshLambertMaterial({ color: 0x15171c }),

@@ -7,7 +7,7 @@ import { Game } from './game';
 import { Sfx } from './audio';
 import { S } from './strings';
 import { CameraController } from './view/camera';
-import { City } from './view/city';
+import { City, loadCityModel } from './view/city';
 import { Effects } from './view/effects';
 import { UnitViews } from './view/units';
 import { loadUnitModels, renderThumbnails } from './view/models';
@@ -32,12 +32,12 @@ async function main(): Promise<void> {
   loading.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
     'color:#fff;font:700 28px "Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif;background:#07080c;z-index:50';
   document.body.appendChild(loading);
-  await loadUnitModels();
+  const [, cityModel] = await Promise.all([loadUnitModels(), loadCityModel()]);
   loading.remove();
 
   const scene = new THREE.Scene();
   const cam = new CameraController(renderer.domElement);
-  const city = new City(scene, renderer);
+  const city = new City(scene, renderer, cityModel);
   const fx = new Effects(scene);
   const units = new UnitViews(scene, fx);
   const sfx = new Sfx();
