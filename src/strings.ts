@@ -16,7 +16,7 @@ export const S = {
   fakeNews: ['BREAKING!!', 'THEY HATE US!', 'TRUST NO ONE!'],
 
   level: (n: number) => `Level ${n}`,
-  budget: (left: number, total: number) => `Budget ${left}/${total}`,
+  budget: (left: number, total: number) => `Points ${left}/${total}`,
   price: (cost: number) => `${cost} pts.`,
   ours: (n: number) => `● Allies ${n}`,
   enemy: (n: number) => `▲ Enemies ${n}`,
