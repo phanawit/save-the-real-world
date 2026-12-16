@@ -46,7 +46,7 @@ function outlineNormals(g: THREE.BufferGeometry): void {
 /** เปลือกด้านหลังที่ดันออกตาม normal บนหน้าจอ = เส้นขอบรอบตัว */
 function outlineMaterial(look: EyeLook): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(OUTLINE_COLOR[look]) }, uWidth: { value: OUTLINE_WIDTH }, uBias: { value: OUTLINE_DEPTH_BIAS } },
+    uniforms: { uColor: { value: new THREE.Color(OUTLINE_COLOR[look]) }, uWidth: { value: OUTLINE_WIDTH }, uBias: { value: OUTLINE_DEPTH_BIAS }, uAlpha: { value: 1 } },
     vertexShader: `
       #include <common>
       #include <skinning_pars_vertex>
@@ -69,7 +69,8 @@ function outlineMaterial(look: EyeLook): THREE.ShaderMaterial {
       }`,
     fragmentShader: `
       uniform vec3 uColor;
-      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+      uniform float uAlpha;
+      void main() { gl_FragColor = vec4(uColor, uAlpha); }`,
     side: THREE.BackSide,
     toneMapped: false,
   });

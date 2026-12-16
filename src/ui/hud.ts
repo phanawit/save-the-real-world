@@ -31,7 +31,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 export class Hud {
   readonly root = el('div', '');
   private topbar: HTMLElement;
-  private topParts: Record<'level' | 'budget' | 'ours' | 'enemy' | 'time', HTMLElement>;
+  private levelEl: HTMLElement;
+  private budgetEl: HTMLElement;
   private help: HTMLElement;
   private tutorial: HTMLElement;
   private soundBtn: HTMLButtonElement;
@@ -55,13 +56,7 @@ export class Hud {
 
     // แถบบน
     this.topbar = el('div', 'topbar hidden', this.root);
-    this.topParts = {
-      level: el('span', 'level', this.topbar),
-      budget: el('span', 'budget', this.topbar),
-      ours: el('span', 'ours', this.topbar),
-      enemy: el('span', 'enemy', this.topbar),
-      time: el('span', 'time', this.topbar),
-    };
+    this.levelEl = el('span', 'level', this.topbar);   // แถบบนบอกแค่ด่าน
     this.help = el('div', 'help hidden', this.root, S.cameraHelp);
     this.tutorial = el('div', 'tutorial hidden', this.root);
     this.soundBtn = el('button', 'sound', this.root);
@@ -69,6 +64,13 @@ export class Hud {
 
     // แถบล่าง
     this.build = el('div', 'build hidden', this.root);
+    // แถวปุ่มเหนือการ์ด: ซ้าย = งบ · กลาง = สู้! · ขวา = ล้างทั้งหมด
+    const actions = el('div', 'actions', this.build);
+    this.budgetEl = el('div', 'budget', actions);
+    this.fightBtn = el('button', 'fight', actions, S.fight);
+    this.fightBtn.addEventListener('click', () => h.onFight());
+    this.clearBtn = el('button', 'clear', actions, S.clearAll);
+    this.clearBtn.addEventListener('click', () => h.onClear());
     const cards = el('div', 'cards', this.build);
     UNIT_KINDS.forEach((k, i) => {
       const c = el('div', 'card', cards);
@@ -83,11 +85,6 @@ export class Hud {
       c.addEventListener('click', () => h.onCard(i));
       this.cards.push(c);
     });
-    const side = el('div', 'side', this.build);
-    this.fightBtn = el('button', 'fight', side, S.fight);
-    this.fightBtn.addEventListener('click', () => h.onFight());
-    this.clearBtn = el('button', 'clear', side, S.clearAll);
-    this.clearBtn.addEventListener('click', () => h.onClear());
 
     // หน้าแรก
     this.titleEl = el('div', 'titlescreen hidden', this.root);
@@ -180,13 +177,8 @@ export class Hud {
   setTop(info: TopInfo | null): void {
     this.topbar.classList.toggle('hidden', !info);
     if (!info) return;
-    const p = this.topParts;
-    p.level.textContent = S.level(info.level);
-    p.budget.textContent = S.budget(info.budgetLeft, info.budget);
-    p.ours.textContent = S.ours(info.blue);
-    p.enemy.textContent = S.enemy(info.red);
-    p.time.textContent = info.time === null ? '' : S.time(info.time);
-    p.time.classList.toggle('hidden', info.time === null);
+    this.levelEl.textContent = S.level(info.level);
+    this.budgetEl.textContent = S.budget(info.budgetLeft, info.budget);
   }
 
   showHelp(on: boolean): void { this.help.classList.toggle('hidden', !on); }

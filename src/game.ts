@@ -7,6 +7,7 @@ import type { Effects } from './view/effects';
 import type { UnitState, UnitViews } from './view/units';
 import type { Sfx } from './audio';
 import { Hud } from './ui/hud';
+import { createUnitModel, type UnitModel } from './view/models';
 import { S } from './strings';
 
 export type Phase = 'title' | 'cutscene' | 'place' | 'battle' | 'result' | 'ending';
@@ -48,6 +49,8 @@ export class Game {
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ring: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
+  /** ตัวอย่างหุ่นแบบจางๆ ใต้เมาส์ก่อนวางจริง (สร้างครั้งเดียวต่อชนิด) */
+  private ghosts = new Map<UnitKind, UnitModel>();
 
   private scene: THREE.Scene;
   private dom: HTMLElement;
@@ -379,6 +382,7 @@ export class Game {
 
   private updateRing(): void {
     let show = false;
+    let ghostAt: THREE.Vector3 | null = null;
     if (this.phase === 'place' && this.selected && this.mouseInside) {
       const g = this.groundPoint();
       if (g && !this.hitPlaced()) {
@@ -386,9 +390,41 @@ export class Game {
         const s = UNITS[this.selected].radius + 0.15;
         this.ring.scale.set(s, s, 1);
         this.ring.position.x = g.x; this.ring.position.z = g.z;
-        this.ringMat.color.setHex(this.canPlace(this.selected, g.x, g.z) ? 0x40ff80 : 0xff4040);
+        const ok = this.canPlace(this.selected, g.x, g.z);
+        this.ringMat.color.setHex(ok ? 0x40ff80 : 0xff4040);
+        if (ok) ghostAt = g;   // วางได้ตรงนี้: โชว์หุ่นจางๆ
       }
     }
     this.ring.visible = show;
+    for (const [kind, m] of this.ghosts) m.root.visible = !!ghostAt && kind === this.selected;
+    if (ghostAt && this.selected) {
+      const m = this.ghost(this.selected);
+      m.root.position.set(ghostAt.x, UNITS[this.selected].flying ? SIM.droneHeight : 0, ghostAt.z);
+      m.root.visible = true;
+    }
+  }
+
+  private ghost(kind: UnitKind): UnitModel {
+    let m = this.ghosts.get(kind);
+    if (m) return m;
+    m = createUnitModel(kind, 0);
+    m.root.rotation.y = Math.PI;   // หันไปทางศัตรูเหมือนตอนวางจริง
+    m.root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = false;
+      mesh.raycast = () => {};
+      for (const mat of ([] as THREE.Material[]).concat(mesh.material)) {
+        mat.transparent = true;
+        mat.opacity = 0.45;
+        const u = (mat as THREE.ShaderMaterial).uniforms;
+        if (u?.uAlpha) u.uAlpha.value = 0.6;   // เส้นขอบก็จางด้วย
+        mat.depthWrite = false;
+      }
+    });
+    m.root.visible = false;
+    this.scene.add(m.root);
+    this.ghosts.set(kind, m);
+    return m;
   }
 }
