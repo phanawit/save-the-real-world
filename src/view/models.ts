@@ -413,44 +413,6 @@ function buildPrimitive(kind: UnitKind, team: Team): UnitModel {
 }
 
 // ---------- ขั้น B: โมเดลจริงจาก glTF ----------
-interface Anchors { eyeY: number; eyeZ: number; eyeW: number; eyeH: number; sym: THREE.Vector3; symFlat: boolean }
-
-const raycaster = new THREE.Raycaster();
-function castZ(obj: THREE.Object3D, x: number, y: number, fromZ: number): number | null {
-  raycaster.set(new THREE.Vector3(x, y, fromZ), new THREE.Vector3(0, 0, -1));
-  const hit = raycaster.intersectObject(obj, true)[0];
-  return hit ? hit.point.z : null;
-}
-
-/** หาจุดวางแถบตาและสัญลักษณ์บนผิวโมเดล (ทำครั้งเดียวต่อ template) */
-function anchorsFor(kind: UnitKind, asset: UnitAsset): Anchors {
-  const cached = asset.template.userData.anchors as Anchors | undefined;
-  if (cached) return cached;
-  const t = asset.template;
-  t.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(t);
-  const size = box.getSize(new THREE.Vector3());
-  const h = asset.height;
-  const eyeY = h * (kind === 'drone' ? 0.45 : 0.82);
-  const front = box.max.z + 1;
-  const eyeZ = (castZ(t, 0, eyeY, front) ?? box.max.z) + 0.02;
-  const eyeW = THREE.MathUtils.clamp(size.x * 0.32, 0.18, 0.6);
-  const eyeH = THREE.MathUtils.clamp(h * 0.065, 0.05, 0.14);
-  const spot = SYMBOL_SPOT[kind];
-  let sym: THREE.Vector3;
-  const symFlat = kind === 'drone';
-  if (symFlat) {
-    raycaster.set(new THREE.Vector3(0, box.max.y + 1, 0), new THREE.Vector3(0, -1, 0));
-    const hit = raycaster.intersectObject(t, true)[0];
-    sym = new THREE.Vector3(0, (hit ? hit.point.y : box.max.y) + 0.01, 0);
-  } else {
-    const y = spot.y * (h / PRIMITIVE_HEIGHT[kind]);
-    sym = new THREE.Vector3(0, y, (castZ(t, 0, y, front) ?? box.max.z) + 0.005);
-  }
-  const a: Anchors = { eyeY, eyeZ, eyeW, eyeH, sym, symFlat };
-  t.userData.anchors = a;
-  return a;
-}
 
 const warnedTint = new Set<string>();
 
@@ -468,7 +430,6 @@ function findNodes(root: THREE.Object3D, prefix: string): THREE.Object3D[] {
 }
 
 function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel {
-  const anchors = anchorsFor(kind, asset);
   const inst = skeletonClone(asset.template);
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -525,11 +486,8 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
       else if (eyeSet.has(mesh.material as THREE.MeshLambertMaterial)) mesh.material = eyeMat;
     });
   } else {
-    // ไม่มีตาในโมเดล: สร้างแถบ visor ให้ (ฉากเปลี่ยนตาต้องเห็นเสมอ)
+    // ไม่มีตาในโมเดล: ใช้ตาเดิมของโมเดล ไม่เพิ่มแถบ (สีทีมดูจากเส้นขอบแทน)
     eyeMat = lambert(EYE_BASE, EYE_COLOR.blue, EYE_INTENSITY);
-    const visor = new THREE.Mesh(rbox(anchors.eyeW, anchors.eyeH, 0.05), eyeMat);
-    visor.position.set(0, anchors.eyeY, anchors.eyeZ);
-    body.add(visor);
   }
 
   // ย้อมสีทีม
@@ -546,17 +504,8 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
     console.warn(`[assets] ${kind}: ไม่พบวัสดุชื่อ "${asset.tint}" สีทีมจะไม่ขึ้น`);
   }
 
-  // สัญลักษณ์ทีม
-  const symNode = findNodes(root, 'symbol')[0];
-  const spot = SYMBOL_SPOT[kind];
-  const symScale = spot.s * Math.max(0.6, asset.height / PRIMITIVE_HEIGHT[kind]);
-  let sym;
-  if (symNode) {
-    const p = symNode.getWorldPosition(new THREE.Vector3());
-    sym = addSymbol(body, p.x, p.y, p.z, symScale, anchors.symFlat);
-  } else {
-    sym = addSymbol(body, anchors.sym.x, anchors.sym.y, anchors.sym.z, symScale, anchors.symFlat);
-  }
+  // ไม่ใส่สัญลักษณ์วงกลม/สามเหลี่ยมบนโมเดล .glb (สีทีมดูจากเส้นขอบ)
+  const sym = { circle: new THREE.Object3D(), triangle: new THREE.Object3D() };
 
   const outline = outlineMaterial(teamLook(team));
   addOutline(inst, outline);
