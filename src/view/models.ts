@@ -13,7 +13,7 @@ const GLB_FILES: Partial<Record<UnitKind, string>> = {
   puncher: 'puncher.glb', shield: 'shield.glb', gunner: 'gunner.glb', drone: 'drone.glb', giant: 'giant.glb',
 };
 
-interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number }
+interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number; clips: THREE.AnimationClip[] }
 const glbCache = new Map<UnitKind, UnitAsset>();
 /** ความหนาเส้นขอบ (หน่วยหน้าจอ NDC คงที่ไม่ว่าจะซูมแค่ไหน ~2.5px ที่จอกว้าง 1366) */
 const OUTLINE_WIDTH = 0.0031;
@@ -48,12 +48,19 @@ function outlineMaterial(look: EyeLook): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(OUTLINE_COLOR[look]) }, uWidth: { value: OUTLINE_WIDTH }, uBias: { value: OUTLINE_DEPTH_BIAS } },
     vertexShader: `
+      #include <common>
+      #include <skinning_pars_vertex>
       attribute vec3 outlineNormal;
       uniform float uWidth;
       uniform float uBias;
       void main() {
-        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        vec3 n = normalize(normalMatrix * outlineNormal);
+        vec3 objectNormal = outlineNormal;
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        vec3 transformed = vec3(position);
+        #include <skinning_vertex>
+        vec4 clip = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
+        vec3 n = normalize(normalMatrix * objectNormal);
         vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
         float len = length(dir);
         if (len > 1e-5) clip.xy += dir / len * uWidth * clip.w;
@@ -73,7 +80,16 @@ function addOutline(inst: THREE.Object3D, mat: THREE.ShaderMaterial): void {
   inst.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
   for (const mesh of meshes) {
     outlineNormals(mesh.geometry);
-    const shell = new THREE.Mesh(mesh.geometry, mat);
+    let shell: THREE.Mesh;
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+      const sk = mesh as THREE.SkinnedMesh;
+      const skShell = new THREE.SkinnedMesh(sk.geometry, mat);
+      skShell.bind(sk.skeleton, sk.bindMatrix);   // ขอบขยับตามกระดูกเดียวกับตัวหุ่น
+      skShell.frustumCulled = false;
+      shell = skShell;
+    } else {
+      shell = new THREE.Mesh(mesh.geometry, mat);
+    }
     shell.castShadow = false;
     shell.receiveShadow = false;
     shell.raycast = () => {};
@@ -87,7 +103,7 @@ export async function loadUnitModels(): Promise<void> {
   await Promise.all((Object.entries(GLB_FILES) as [UnitKind, string][]).map(async ([kind, file]) => {
     try {
       const gltf = await loader.loadAsync(import.meta.env.BASE_URL + 'models/' + file);
-      glbCache.set(kind, prepareGlb(kind, gltf.scene));
+      glbCache.set(kind, prepareGlb(kind, gltf.scene, gltf.animations));
     } catch (e) {
       console.warn(`${kind}: โหลด ${file} ไม่ได้ ใช้รูปทรงพื้นฐานแทน`, e);
     }
@@ -95,8 +111,76 @@ export async function loadUnitModels(): Promise<void> {
 }
 function getUnitAsset(kind: UnitKind, _team: Team): UnitAsset | null { return glbCache.get(kind) ?? null; }
 
+/** ท่าเดินจาก Mixamo เดินไปข้างหน้าเอง: ล็อกสะโพกไว้ที่เดิม เหลือแค่เด้งขึ้นลง (ตำแหน่งจริงมาจาก sim) */
+function lockRootMotion(clip: THREE.AnimationClip): void {
+  for (const t of clip.tracks) {
+    if (!/hips\.position$/i.test(t.name)) continue;
+    const v = t.values;
+    for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
+  }
+}
+
+/** เวลาในคลิปโจมตีที่ "โดน" (วินาที) ให้ตรงกับจังหวะที่ sim ทำดาเมจ */
+const ATTACK_HIT_TIME: Partial<Record<UnitKind, number>> = { giant: 1.85 };
+/** เริ่มเล่นก่อนจังหวะโดนกี่วินาที (ของคลิป) ให้เห็นท่าง้าง */
+const ATTACK_LEAD: Partial<Record<UnitKind, number>> = { giant: 0.45 };
+/** ความเร็วเล่นท่าโจมตี */
+const ATTACK_SPEED: Partial<Record<UnitKind, number>> = { giant: 2.5 };
+
+export interface UnitAnim {
+  /** moving = กำลังเดิน · active = false ตอนตาย/เต้น (ค้างท่าไว้) */
+  update(dt: number, moving: boolean, active: boolean): void;
+  attack(): void;
+}
+
+function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationClip[]): UnitAnim | undefined {
+  if (!clips.length) return undefined;
+  const walkClip = clips.find((c) => /walk|run/i.test(c.name));
+  const atkClip = clips.find((c) => c !== walkClip);
+  const mixer = new THREE.AnimationMixer(root);
+  const walk = walkClip ? mixer.clipAction(walkClip) : null;
+  const atk = atkClip ? mixer.clipAction(atkClip) : null;
+  if (atk) { atk.setLoop(THREE.LoopOnce, 1); atk.clampWhenFinished = true; }
+  // ไม่มีท่ายืน: ใช้เฟรมแรกของท่าเดินเป็นท่ายืน (กัน T-pose)
+  if (walk) { walk.play(); walk.timeScale = 0; walk.time = 0; }
+  else if (atk) { atk.play(); atk.paused = true; atk.time = 0; }
+  mixer.update(0);
+  const speed = ATTACK_SPEED[kind] ?? 1;
+  let atkLeft = 0;
+  let wasMoving = false;
+  return {
+    attack() {
+      if (!atk) return;
+      const start = Math.max(0, (ATTACK_HIT_TIME[kind] ?? 0) - (ATTACK_LEAD[kind] ?? 0));
+      atk.reset();
+      atk.time = start;
+      atk.timeScale = speed;
+      atk.setEffectiveWeight(1);
+      atk.play();
+      if (walk) atk.crossFadeFrom(walk, 0.08, false);
+      atkLeft = (atk.getClip().duration - start) / speed;
+    },
+    update(dt, moving, active) {
+      if (!active) return;
+      if (atkLeft > 0) {
+        atkLeft -= dt;
+        if (atkLeft <= 0 && walk && atk) {
+          walk.reset(); walk.time = 0; walk.timeScale = moving ? 1 : 0; walk.play();
+          walk.crossFadeFrom(atk, 0.25, false);
+        }
+      } else if (walk) {
+        if (moving && !wasMoving) walk.timeScale = 1;
+        if (!moving && wasMoving) { walk.timeScale = 0; walk.time = 0; }
+      }
+      wasMoving = moving;
+      mixer.update(dt);
+    },
+  };
+}
+
 /** ย่อให้สูงเท่ารูปทรงพื้นฐาน วางฐานกลางที่ (0,0,0) แปลงวัสดุเป็น Lambert */
-function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
+function prepareGlb(kind: UnitKind, scene: THREE.Object3D, clips: THREE.AnimationClip[] = []): UnitAsset {
+  for (const c of clips) lockRootMotion(c);
   const height = PRIMITIVE_HEIGHT[kind];
   const box = new THREE.Box3().setFromObject(scene, true);
   const s = height / Math.max(1e-6, box.max.y - box.min.y);
@@ -111,6 +195,7 @@ function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = true;
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) mesh.frustumCulled = false;   // กล่องขอบตอน T-pose ไม่ตรงท่าจริง
     const g = mesh.geometry;
     triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
     const conv = (m: THREE.Material): THREE.MeshLambertMaterial => {
@@ -122,7 +207,7 @@ function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material);
   });
   template.updateMatrixWorld(true);
-  return { template, height, tint: null, triangles: Math.round(triangles) };
+  return { template, height, tint: null, triangles: Math.round(triangles), clips };
 }
 
 /** ขยายภาพหุ่นให้อ่านง่าย ไม่มีผลกับ sim */
@@ -142,6 +227,8 @@ export interface UnitModel {
   arms: THREE.Object3D[];
   setEyes(look: EyeLook, intensity?: number): void;
   setSymbol(look: EyeLook): void;
+  /** ท่าจากคลิปในไฟล์ .glb (มีเฉพาะโมเดลที่ใส่โครงกระดูกแล้ว) */
+  anim?: UnitAnim;
   // ---- ส่วนเพิ่ม (ไม่อยู่ในสัญญาเดิม) ----
   kind: UnitKind;
   source: 'gltf' | 'primitive';
@@ -510,9 +597,11 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
   const outline = outlineMaterial(teamLook(team));
   addOutline(inst, outline);
 
-  return finishModel(kind, team, root, {
+  const model = finishModel(kind, team, root, {
     body, eyeMat, paintMats, circle: sym.circle, triangle: sym.triangle, rotors, arms, outline,
   }, asset.height, 'gltf', asset.triangles);
+  model.anim = makeAnim(kind, inst, asset.clips);
+  return model;
 }
 
 /** สร้างภาพหุ่น 1 ตัว: ใช้โมเดลจริงถ้ามีใน cache ไม่งั้นใช้รูปทรงพื้นฐาน */

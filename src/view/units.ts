@@ -352,8 +352,9 @@ export class UnitViews {
       } else if (s.moving) {
         v.walkT += dt * v.freq;
         const t = v.walkT;
-        by = Math.abs(Math.sin(t)) * 0.13 * (v.kind === 'giant' ? 1.6 : 1);
-        rz = Math.sin(t) * 0.13;
+        const clipWalk = !!m.anim;   // มีท่าเดินจากไฟล์แล้ว เด้ง/เอียงแค่นิดเดียว
+        by = Math.abs(Math.sin(t)) * 0.13 * (v.kind === 'giant' ? 1.6 : 1) * (clipWalk ? 0.15 : 1);
+        rz = Math.sin(t) * 0.13 * (clipWalk ? 0.3 : 1);
         rx = 0.08;
         for (let i = 0; i < armRot.length; i++) {
           const amp = (v.kind === 'shield' || (v.kind === 'gunner' && i === 0)) ? 0.15 : 0.5;
@@ -399,6 +400,10 @@ export class UnitViews {
       this.setFlash(v, s.sinceHit >= 0 && s.sinceHit < 0.1);
     } else {
       rotorsOn = rotorsOn && v.mode !== 'wait';
+    }
+    if (m.anim) {
+      if (!v.dead && s.sinceAttack < v.lastSinceAttack - 1e-6) m.anim.attack();
+      m.anim.update(dt, !v.dead && !dancing && s.moving, !v.dead && !dancing);
     }
     v.lastSinceAttack = s.sinceAttack;
     v.wasAirborne = s.airborne;
