@@ -105,6 +105,13 @@ export class Sfx {
     if (this.laser) this.play(this.laser, 0.55);
     else this.tone('square', 1300, 400, 0.09, 0.12);
   }
+  /** หุ่นนักต่อยและหุ่นโล่โจมตี (ใช้ไฟล์เดียวกับระเบิดโดรน เบากว่า) */
+  melee(): void {
+    if (!this.gate('melee', 0.08)) return;
+    if (this.bombBuf) this.play(this.bombBuf, 0.45);
+    else this.tone('square', 180, 90, 0.08, 0.25);
+  }
+
   /** ระเบิดของโดรนตกถึงพื้น */
   explode(): void {
     if (!this.gate('explode', 0.08)) return;

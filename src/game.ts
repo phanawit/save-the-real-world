@@ -355,7 +355,11 @@ export class Game {
       for (const ev of b.takeEvents()) {
         switch (ev.type) {
           case 'attack':
-            if (b.getUnit(ev.id)?.kind === 'gunner') this.sfx.shoot();
+            {
+              const k = b.getUnit(ev.id)?.kind;
+              if (k === 'gunner') this.sfx.shoot();
+              else if (k === 'puncher' || k === 'shield') this.sfx.melee();
+            }
             break;
           case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
           case 'die': this.units.onDie(ev.id); break;
