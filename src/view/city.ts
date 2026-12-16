@@ -44,6 +44,10 @@ const SCREEN = { x: 0, y: 14, z: -25.85, w: 12, h: 6 };
 const CITY_FILE = 'models/city.glb';
 /** ลานกลางในไฟล์กว้าง 30×30 · ขยายให้ยาวเท่าสนาม 32 */
 const CITY_SCALE = 16 / 15;
+/** ลายไฟในแผนที่เป็นภาพต่อเฟรม 8×8 (64 เฟรม) เล่นวนเป็นไฟลุก */
+const FLAME_COLS = 8;
+const FLAME_ROWS = 8;
+const FLAME_FPS = 24;
 
 /** โหลดแผนที่เมือง ไม่ได้ = null (ใช้เมืองที่สร้างจากโค้ดแทน) */
 export async function loadCityModel(): Promise<THREE.Object3D | null> {
@@ -57,11 +61,20 @@ export async function loadCityModel(): Promise<THREE.Object3D | null> {
     return null;
   }
 }
-const SMOKE_SPOTS: [number, number][] = [
-  [-38, -62],
-  [34, -70],
-  [-70, -20],
-  [62, -40],
+const SMOKE_SPOTS: [number, number, number][] = [
+  [-38, -62, 4],
+  [34, -70, 4],
+  [-70, -20, 4],
+  [62, -40, 4],
+];
+/** จุดควันจากแผนที่ (โหนด Fx_Smoke_* ในไฟล์: x, z, ความสูง) ก่อนขยาย CITY_SCALE */
+const MAP_SMOKE_SPOTS: [number, number, number][] = [
+  [-71.17, -49.4, 21.3],   // Fx_Smoke_01_Dmg_Prop
+  [7.79, -77.61, 48.69],   // Fx_Smoke_02_Dmg_Grid_152
+  [51.6, 53.8, 3.91],      // Fx_Smoke_11_Ground
+  [-80.49, 95.24, 57.6],   // Fx_Smoke_12_Office_066
+  [120.32, -33.92, 60.9],  // Fx_Smoke_18_Office_006
+  [31.89, 84.97, 42.09],   // Fx_Smoke_30_Tower_05
 ];
 const SMOKE_PER = 12;
 
@@ -140,7 +153,10 @@ export class City {
   private lampMat = new THREE.MeshBasicMaterial({ color: LAMP_OFF });
 
   private smoke!: THREE.InstancedMesh;
-  private smokeSeeds: { gx: number; gz: number; ox: number; oz: number; phase: number; wx: number; wz: number; spin: number }[] = [];
+  private smokeSeeds: { gx: number; gz: number; gy: number; ox: number; oz: number; phase: number; wx: number; wz: number; spin: number }[] = [];
+  private smokeSpots = SMOKE_SPOTS;
+  /** วัสดุเปลวไฟจากแผนที่ (กะพริบใน update) */
+  private flames: THREE.MeshBasicMaterial[] = [];
   private stars!: THREE.Points;
 
   private screenCanvas: HTMLCanvasElement;
@@ -204,6 +220,7 @@ export class City {
     this.buildStars();
     if (cityModel) {
       this.addCityModel(cityModel);
+      this.smokeSpots = MAP_SMOKE_SPOTS.map(([x, z, y]) => [x * CITY_SCALE, z * CITY_SCALE, y * CITY_SCALE]);
       this.hasScreen = false;
     } else {
       this.buildGround();
@@ -294,6 +311,18 @@ export class City {
     if (this.zone.visible) this.zoneMat.opacity = 0.22 + Math.sin(t * 3) * 0.08;
 
     if (this.smoke.visible) this.updateSmoke();
+
+    // ไฟในแผนที่กะพริบ
+    if (this.flames.length) {
+      const k = 0.85 + Math.sin(t * 11.3) * 0.07 + Math.sin(t * 7.1 + 1.3) * 0.06 + Math.sin(t * 17.9) * 0.04;
+      const step = Math.floor(t * FLAME_FPS);
+      for (const f of this.flames) {
+        f.color.copy(f.userData.base as THREE.Color).multiplyScalar(k);
+        const frame = (step + (f.userData.frame0 as number)) % (FLAME_COLS * FLAME_ROWS);
+        // texture จาก glTF ไม่กลับหัว (flipY = false): แถวบนสุดของภาพคือ v = 0
+        f.map!.offset.set((frame % FLAME_COLS) / FLAME_COLS, Math.floor(frame / FLAME_COLS) / FLAME_ROWS);
+      }
+    }
 
     if (this.screenMode === 'news') {
       this.screenAccum += dt;
@@ -799,12 +828,13 @@ export class City {
       n,
     );
     this.smoke.frustumCulled = false;
-    SMOKE_SPOTS.forEach(([gx, gz]) => {
+    this.smokeSpots.forEach(([gx, gz, gy]) => {
       const wa = r() * Math.PI * 2;
       for (let i = 0; i < SMOKE_PER; i++) {
         this.smokeSeeds.push({
           gx,
           gz,
+          gy,
           ox: (r() - 0.5) * 3,
           oz: (r() - 0.5) * 3,
           phase: i / SMOKE_PER + r() * 0.04,
@@ -824,7 +854,7 @@ export class City {
     const m = this.smoke;
     this.smokeSeeds.forEach((s, i) => {
       const p = (s.phase + t * 0.06) % 1;
-      const y = 4 + p * 40;
+      const y = s.gy + p * 40;
       const size = 2 + p * 7;
       const drift = p * p * 16;
       setInst(
@@ -896,6 +926,31 @@ export class City {
       mesh.receiveShadow = true;
       const conv = (m: THREE.Material): THREE.Material => {
         const src = m as THREE.MeshStandardMaterial;
+        if (src.emissiveMap && src.color && src.color.getHex() === 0) {
+          // เปลวไฟ: การ์ดพื้นดำ + ลายไฟเรืองแสง → วาดแบบบวกแสง พื้นดำหายไป เหลือแต่ไฟ
+          // แต่ละกองไฟใช้ texture ของตัวเอง (รูปเดียวกัน) จะได้เล่นเฟรมไม่พร้อมกัน
+          const map = src.emissiveMap.clone();
+          map.repeat.set(1 / FLAME_COLS, 1 / FLAME_ROWS);
+          map.needsUpdate = true;
+          const f = new THREE.MeshBasicMaterial({
+            map,
+            color: new THREE.Color(1, 1, 1).multiplyScalar(Math.min(src.emissiveIntensity, 2)),
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            fog: false,
+          });
+          f.name = m.name;
+          f.userData.base = f.color.clone();
+          f.userData.frame0 = Math.floor(Math.random() * FLAME_COLS * FLAME_ROWS);
+          this.flames.push(f);
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+          mesh.renderOrder = 5;
+          m.dispose();
+          return f;
+        }
         const l = new THREE.MeshLambertMaterial({
           color: src.color ?? 0xffffff,
           map: src.map ?? null,
