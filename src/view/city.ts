@@ -513,7 +513,7 @@ export class City {
 
     list.forEach((b, i) => {
       setInst(mesh, i, b.x, -0.04, b.z, b.w, b.h + 0.04, b.d);
-      const col = b.news ? 0x3b3f48 : BUILDING_COLORS[Math.floor(r() * BUILDING_COLORS.length)];
+      const col = b.news ? 0x3b3f48 : BUILDING_COLORS[Math.floor(r() * BUILDING_COLORS.length)] ?? 0xd9d4c7;
       mesh.setColorAt(i, tmpColor.set(col));
       if (!b.shop || r() < 0.6) {
         const rh = 0.8 + r() * 1.0;
@@ -539,7 +539,7 @@ export class City {
         0,
         -tilt, // ขอบนอกต่ำลง
       );
-      awnings.setColorAt(i, tmpColor.set(AWNING_COLORS[i % AWNING_COLORS.length]));
+      awnings.setColorAt(i, tmpColor.set(AWNING_COLORS[i % AWNING_COLORS.length] ?? 0xd94a4a));
     });
     awnings.count = shops.length;
 
@@ -603,8 +603,8 @@ export class City {
     const glass = new THREE.Color(L.glass);
     const m = this.windows;
     for (let i = 0; i < m.count; i++) {
-      if (this.windowV[i] < L.litWindows) tmpColor.copy(lit);
-      else tmpColor.copy(glass).multiplyScalar(this.windowK[i]);
+      if ((this.windowV[i] ?? 1) < L.litWindows) tmpColor.copy(lit);
+      else tmpColor.copy(glass).multiplyScalar(this.windowK[i] ?? 1);
       m.setColorAt(i, tmpColor);
     }
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -696,7 +696,7 @@ export class City {
     cars.forEach(([x, z, ry], i) => {
       setInst(bodies, i, x, 0.25, z, 1.7, 0.6, 3.6, ry);
       setInst(tops, i, x - Math.sin(ry) * 0.2, 0.85, z - Math.cos(ry) * 0.2, 1.45, 0.48, 1.8, ry);
-      const col = new THREE.Color(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
+      const col = new THREE.Color(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)] ?? 0x7a8a99);
       bodies.setColorAt(i, col);
       tops.setColorAt(i, col.clone().lerp(glass, 0.35));
       let w = 0;
@@ -794,8 +794,7 @@ export class City {
   private updateSmoke(): void {
     const t = this.time;
     const m = this.smoke;
-    for (let i = 0; i < this.smokeSeeds.length; i++) {
-      const s = this.smokeSeeds[i];
+    this.smokeSeeds.forEach((s, i) => {
       const p = (s.phase + t * 0.06) % 1;
       const y = 4 + p * 40;
       const size = 2 + p * 7;
@@ -811,7 +810,7 @@ export class City {
         size,
         s.spin + p * 2,
       );
-    }
+    });
     m.instanceMatrix.needsUpdate = true;
   }
 
@@ -900,7 +899,7 @@ export class City {
       c.fillText('LIVE', 59, 32);
 
       const lines = this.newsLines;
-      const line = lines[Math.floor(t / 1.6) % lines.length];
+      const line = lines[Math.floor(t / 1.6) % lines.length] ?? '';
       let size = 76;
       c.font = `800 ${size}px ${CANVAS_FONT}`;
       const w = c.measureText(line).width;

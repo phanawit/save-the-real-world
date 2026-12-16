@@ -142,9 +142,15 @@ export function start(app: HTMLElement): void {
   } satisfies Partial<CSSStyleDeclaration>);
   document.body.appendChild(panel);
 
+  const head = document.createElement('div');
+  Object.assign(head.style, { display: 'flex', gap: '8px', alignItems: 'center' });
+  panel.appendChild(head);
   const stat = document.createElement('div');
   stat.style.minWidth = '220px';
-  panel.appendChild(stat);
+  stat.style.flex = '1';
+  const body = document.createElement('div');
+  Object.assign(body.style, { display: 'flex', flexDirection: 'column', gap: '6px' });
+  panel.appendChild(body);
 
   const row = (label: string): HTMLDivElement => {
     const r = document.createElement('div');
@@ -154,7 +160,7 @@ export function start(app: HTMLElement): void {
     l.style.width = '100%';
     l.style.opacity = '0.8';
     r.appendChild(l);
-    panel.appendChild(r);
+    body.appendChild(r);
     return r;
   };
   const button = (parent: HTMLElement, text: string, onClick: () => void): HTMLButtonElement => {
@@ -177,6 +183,14 @@ export function start(app: HTMLElement): void {
     parent.appendChild(b);
     return b;
   };
+
+  // ย่อ/ขยายแผง (แผงบังจอข่าวและฝั่งศัตรู)
+  const toggle = button(head, 'ย่อ', () => {
+    const open = body.style.display === 'none';
+    body.style.display = open ? 'flex' : 'none';
+    toggle.textContent = open ? 'ย่อ' : 'ขยาย';
+  });
+  head.appendChild(stat);
 
   const moods: [Atmosphere, string][] = [
     ['day', 'กลางวัน'],
