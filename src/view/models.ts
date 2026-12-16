@@ -133,6 +133,7 @@ const ATTACK_CFG: Partial<Record<UnitKind, AttackCfg>> = {
   giant: { hits: [1.85], lead: 0.45, follow: 1.1, speed: 2.5 },          // ยกสองมือทุบ
   puncher: { hits: [1.16, 1.52], lead: 0.2, follow: 0.2, speed: 1.4 },   // หมัดซ้าย แล้วหมัดขวา
   gunner: { hits: [1.0], lead: 0.8, follow: 0, speed: 2.2, hold: true }, // ยกแขนเล็งแล้วค้างไว้
+  shield: { hits: [2.2], lead: 0.6, follow: 0.4, speed: 2.0 },          // ง้างโล่แล้วกระแทกไปข้างหน้า
 };
 /** มือปืนเลิกเล็ง ถ้าไม่ได้ยิงนานเท่านี้ (วินาที) */
 const HOLD_RELEASE = 1.2;
