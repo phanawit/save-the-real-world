@@ -8,11 +8,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- เปลี่ยนเป็นไฟล์ .glb: แก้แค่ตรงนี้ ----------
 // วางไฟล์ไว้ใน public/models/ แล้วใส่ชื่อไฟล์ เช่น { puncher: 'puncher.glb' }
-// ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · วัสดุชื่อ "Paint" จะถูกย้อมสีทีม
-const GLB_FILES: Partial<Record<UnitKind, string>> = {};
+// ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · ทั้งตัวถูกย้อมสีทีม (ฟ้า/แดง) ทับลายผิวของโมเดล
+const GLB_FILES: Partial<Record<UnitKind, string>> = {
+  puncher: 'puncher.glb', shield: 'shield.glb', gunner: 'gunner.glb', drone: 'drone.glb', giant: 'giant.glb',
+};
 
 interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number }
 const glbCache = new Map<UnitKind, UnitAsset>();
+/** ลายผิวโมเดลเป็นโลหะเทาเข้ม คูณสีทีมเพิ่มให้ไม่มืดเกินไป */
+const GLB_TINT_BOOST = 2.4;
+const GLB_GLOW = 0.22;
 
 /** โหลดไฟล์ใน GLB_FILES (ไม่มีไฟล์ = ไม่ทำอะไร) ไฟล์ที่โหลดไม่ได้ใช้รูปทรงพื้นฐานแทน */
 export async function loadUnitModels(): Promise<void> {
@@ -55,7 +60,7 @@ function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material);
   });
   template.updateMatrixWorld(true);
-  return { template, height, tint: 'Paint', triangles: Math.round(triangles) };
+  return { template, height, tint: '*', triangles: Math.round(triangles) };
 }
 
 /** ขยายภาพหุ่นให้อ่านง่าย ไม่มีผลกับ sim */
@@ -468,7 +473,11 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
   const tint = asset.tint?.toLowerCase();
   for (const m of new Set(clones.values())) {
     if (eyeSet.has(m)) continue;
-    if (tint && m.name.toLowerCase() === tint) { m.color.set(TEAM_BODY[team]); tinted++; }
+    if (tint && (tint === '*' || m.name.toLowerCase() === tint)) {
+      m.color.set(TEAM_BODY[team]).multiplyScalar(GLB_TINT_BOOST);
+      m.emissive.set(TEAM_BODY[team]).multiplyScalar(GLB_GLOW);   // ให้เห็นสีทีมในด่านมืด
+      tinted++;
+    }
     paintMats.push(m);
   }
   if (tint && tinted === 0 && !warnedTint.has(kind)) {
