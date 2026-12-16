@@ -1,0 +1,14 @@
+{
+  "name": "save-the-real-world", "private": true, "version": "0.2.0", "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "balance": "tsx scripts/balance.ts",
+    "test:sim": "tsx --test tests/sim/*.test.ts",
+    "assets:check": "tsx scripts/check-assets.ts"
+  },
+  "dependencies": { "three": "^0.187.0", "@fontsource/noto-sans-thai": "^5" },
+  "devDependencies": { "typescript": "*", "vite": "*", "tsx": "*", "@types/three": "^0.187.0", "@types/node": "*",
+                       "@gltf-transform/core": "^4", "@gltf-transform/extensions": "^4" }
+}
