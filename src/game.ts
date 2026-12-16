@@ -88,6 +88,7 @@ export class Game {
   // ======================= เปลี่ยนหน้า =======================
 
   private resetScene(): void {
+    this.sfx.setDroneHum(0);
     this.fx.clear();
     this.units.clear();
     this.battle = null;
@@ -198,6 +199,7 @@ export class Game {
   }
 
   private finishBattle(outcome: Outcome): void {
+    this.sfx.setDroneHum(0);
     const b = this.battle!;
     this.phase = 'result';
     if (outcome === 'blue') {
@@ -363,6 +365,7 @@ export class Game {
       }
     }
     this.units.sync(b.units);
+    if (!b.outcome) this.sfx.setDroneHum(b.units.filter((u) => u.alive && u.kind === 'drone').length);
     this.hud.setTop({
       level: this.levelIdx + 1, budgetLeft: this.budgetLeft(), budget: LEVELS[this.levelIdx].budget,
       blue: b.aliveCount(0), red: b.aliveCount(1), time: Math.max(0, Math.ceil(SIM.timeLimit - b.time)),

@@ -1,4 +1,4 @@
-/** เสียงด้วย Web Audio · กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · ไฟล์ใน public/sfx: กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) โดรนบิน (drone.wav) ระเบิดโดรน (bomb.wav) · ที่เหลือสร้างเอง */
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
@@ -8,6 +8,9 @@ export class Sfx {
   private smashBuf: AudioBuffer | null = null;
   private startBuf: AudioBuffer | null = null;
   private typingBuf: AudioBuffer | null = null;
+  private droneBuf: AudioBuffer | null = null;
+  private bombBuf: AudioBuffer | null = null;
+  private hum: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private typingStop: (() => void) | null = null;
 
   constructor() {
@@ -19,6 +22,8 @@ export class Sfx {
     void this.loadFile(dec, 'smash.wav').then((b) => { this.smashBuf = b; });
     void this.loadFile(dec, 'start.wav').then((b) => { this.startBuf = b; });
     void this.loadFile(dec, 'typing.mp3').then((b) => { this.typingBuf = b; });
+    void this.loadFile(dec, 'drone.wav').then((b) => { this.droneBuf = b; });
+    void this.loadFile(dec, 'bomb.wav').then((b) => { this.bombBuf = b; });
   }
 
   unlock(): void {
@@ -100,7 +105,36 @@ export class Sfx {
     if (this.laser) this.play(this.laser, 0.55);
     else this.tone('square', 1300, 400, 0.09, 0.12);
   }
-  explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
+  /** ระเบิดของโดรนตกถึงพื้น */
+  explode(): void {
+    if (!this.gate('explode', 0.08)) return;
+    if (this.bombBuf) this.play(this.bombBuf, 0.75);
+    else { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); }
+  }
+
+  /** เสียงใบพัดโดรน วนตลอดที่มีโดรนบินอยู่ (count = จำนวนโดรนที่ยังบิน, 0 = ค่อยๆ เงียบ) */
+  setDroneHum(count: number): void {
+    if (!this.ctx || !this.master || !this.droneBuf) return;
+    const c = this.ctx, t = c.currentTime;
+    if (count > 0 && !this.hum) {
+      const src = c.createBufferSource();
+      src.buffer = this.droneBuf;
+      src.loop = true;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, t);
+      src.connect(gain).connect(this.master);
+      src.start();
+      this.hum = { src, gain };
+    }
+    if (!this.hum) return;
+    const target = count > 0 ? Math.min(0.2 + 0.08 * count, 0.45) : 0;   // โดรนเยอะดังขึ้นนิดหน่อย
+    this.hum.gain.gain.setTargetAtTime(target, t, 0.15);
+    if (count === 0) {
+      const h = this.hum;
+      this.hum = null;
+      h.src.stop(t + 0.8);
+    }
+  }
 /** เสียงพิมพ์คีย์บอร์ดตลอดฉากคนสั่ง AI (วนถ้ายาวไม่พอ) หยุดด้วย stopTyping() */
   startTyping(): void {
     this.stopTyping();
