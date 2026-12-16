@@ -1,10 +1,11 @@
-/** เสียงด้วย Web Audio · เสียงยิงใช้ไฟล์ public/sfx/laser.wav ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · เสียงยิง (laser.wav) และยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private last = new Map<string, number>();
   private laser: AudioBuffer | null = null;
+  private smashBuf: AudioBuffer | null = null;
 
   unlock(): void {
     if (!this.ctx) {
@@ -14,17 +15,19 @@ export class Sfx {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.5;
       this.master.connect(this.ctx.destination);
-      void this.loadLaser(this.ctx);
+      void this.loadFile(this.ctx, 'laser.wav').then((b) => { this.laser = b; });
+      void this.loadFile(this.ctx, 'smash.wav').then((b) => { this.smashBuf = b; });
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  private async loadLaser(c: AudioContext): Promise<void> {
+  /** โหลดไฟล์เสียง โหลดไม่ได้คืน null (ใช้เสียงสังเคราะห์แทน) */
+  private async loadFile(c: AudioContext, file: string): Promise<AudioBuffer | null> {
     try {
-      const res = await fetch(import.meta.env.BASE_URL + 'sfx/laser.wav');
-      this.laser = await c.decodeAudioData(await res.arrayBuffer());
+      const res = await fetch(import.meta.env.BASE_URL + 'sfx/' + file);
+      return await c.decodeAudioData(await res.arrayBuffer());
     } catch {
-      this.laser = null;   // โหลดไม่ได้: ใช้เสียงสังเคราะห์แทน
+      return null;
     }
   }
 
@@ -86,6 +89,12 @@ export class Sfx {
     else this.tone('square', 1300, 400, 0.09, 0.12);
   }
   explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
+  /** ยักษ์ทุบพื้น */
+  smash(): void {
+    if (!this.gate('smash', 0.15)) return;
+    if (this.smashBuf) this.play(this.smashBuf, 0.7);
+    else { this.noise(400, 0.35, 0.7); this.tone('sine', 70, 35, 0.35, 0.6); }
+  }
   win(): void {
     if (!this.gate('win', 0.5)) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.4, i * 0.12));

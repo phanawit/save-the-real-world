@@ -356,7 +356,7 @@ export class Game {
           case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
           case 'die': this.units.onDie(ev.id); break;
           case 'explode': this.fx.explosion(ev.x, ev.z, ev.r); this.sfx.explode(); break;
-          case 'smash': this.fx.smash(ev.x, ev.z, ev.r); break;   // เสียงตีมาจาก event hit
+          case 'smash': this.fx.smash(ev.x, ev.z, ev.r); this.sfx.smash(); break;
         }
       }
     }
