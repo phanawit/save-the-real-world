@@ -18,7 +18,7 @@ export const S = {
 
   level: (n: number) => `ด่าน ${n}`,
   budget: (left: number, total: number) => `งบ ${left}/${total}`,
-  price: (cost: number) => `ราคา ${cost}`,
+  price: (cost: number) => `${cost} pts.`,
   ours: (n: number) => `● ฝั่งเรา ${n}`,
   enemy: (n: number) => `▲ ศัตรู ${n}`,
   time: (t: number) => `เวลา ${t}`,
