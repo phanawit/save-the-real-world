@@ -133,7 +133,8 @@ export class Game {
     this.cam.orbit = false;
     this.cam.setEnabled(false);
     this.hud.showTitle(false); this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
-    this.hud.playCutscene(S.commands[this.levelIdx], () => this.goPlace(false));
+    this.sfx.startTyping();
+    this.hud.playCutscene(S.commands[this.levelIdx], () => { this.sfx.stopTyping(); this.goPlace(false); });
   }
 
   /** keepTeam=true: เก็บทีมเดิมและไม่รีเซ็ตกล้อง */

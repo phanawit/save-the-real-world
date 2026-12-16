@@ -1,4 +1,4 @@
-/** เสียงด้วย Web Audio · กด START (start.wav) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) ใช้ไฟล์ใน public/sfx ที่เหลือสร้างเอง */
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
@@ -7,6 +7,8 @@ export class Sfx {
   private laser: AudioBuffer | null = null;
   private smashBuf: AudioBuffer | null = null;
   private startBuf: AudioBuffer | null = null;
+  private typingBuf: AudioBuffer | null = null;
+  private typingStop: (() => void) | null = null;
 
   constructor() {
     // โหลดไฟล์เสียงตั้งแต่เปิดหน้า (ถอดรหัสด้วย OfflineAudioContext ไม่ต้องรอผู้เล่นกด) ให้เสียงปุ่ม START พร้อมตั้งแต่คลิกแรก
@@ -16,6 +18,7 @@ export class Sfx {
     void this.loadFile(dec, 'laser.wav').then((b) => { this.laser = b; });
     void this.loadFile(dec, 'smash.wav').then((b) => { this.smashBuf = b; });
     void this.loadFile(dec, 'start.wav').then((b) => { this.startBuf = b; });
+    void this.loadFile(dec, 'typing.mp3').then((b) => { this.typingBuf = b; });
   }
 
   unlock(): void {
@@ -98,6 +101,31 @@ export class Sfx {
     else this.tone('square', 1300, 400, 0.09, 0.12);
   }
   explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
+/** เสียงพิมพ์คีย์บอร์ดตลอดฉากคนสั่ง AI (วนถ้ายาวไม่พอ) หยุดด้วย stopTyping() */
+  startTyping(): void {
+    this.stopTyping();
+    if (!this.ctx || !this.master || !this.typingBuf) return;
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = this.typingBuf;
+    src.loop = true;
+    const g = c.createGain();
+    g.gain.value = 0.7;
+    src.connect(g).connect(this.master);
+    src.start();
+    this.typingStop = () => {
+      const t = c.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.12);   // ค่อยๆ เบาลง ไม่ให้ตัดดังแป๊ะ
+      src.stop(t + 0.15);
+    };
+  }
+
+  stopTyping(): void {
+    this.typingStop?.();
+    this.typingStop = null;
+  }
+
   /** กดปุ่ม START หน้าแรก */
   start(): void {
     if (!this.gate('start', 0.1)) return;
