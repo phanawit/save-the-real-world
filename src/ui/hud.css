@@ -1,0 +1,142 @@
+/* HUD: ทุกตัวอักษร >= 16px, ห้ามใช้ transform ย่อ */
+#hud, #hud * { box-sizing: border-box; }
+#hud {
+  position: fixed; inset: 0; pointer-events: none; user-select: none;
+  font-family: 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif; font-size: 16px; color: #fff;
+}
+#hud .hidden { display: none !important; }
+#hud button, #hud .card { pointer-events: auto; font-family: inherit; cursor: pointer; }
+
+/* ---------- แถบบน ---------- */
+#hud .topbar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 22px; align-items: center; padding: 8px 24px; border-radius: 999px;
+  background: rgba(8, 12, 22, 0.78); font-weight: 700; font-size: 18px; white-space: nowrap;
+}
+#hud .topbar .budget { color: #ffd23f; }
+#hud .topbar .ours { color: #5cb4ff; }
+#hud .topbar .enemy { color: #ff6a6a; }
+
+#hud .help {
+  position: absolute; top: 10px; left: 12px; max-width: 330px; padding: 6px 10px; border-radius: 10px;
+  background: rgba(8, 12, 22, 0.6); line-height: 1.35;
+}
+#hud .tutorial {
+  position: absolute; top: 112px; left: 12px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(8, 12, 22, 0.7); line-height: 1.6;
+}
+#hud .tutorial div { opacity: 0.8; }
+#hud .tutorial div.done { color: #6dff9a; }
+#hud .tutorial div.done::before { content: '✔ '; }
+#hud .tutorial div.cur { font-weight: 800; opacity: 1; font-size: 18px; }
+
+#hud .sound {
+  position: absolute; top: 10px; right: 12px; padding: 6px 14px; border-radius: 10px; border: 0;
+  background: rgba(8, 12, 22, 0.7); color: #fff; font-size: 16px; font-weight: 700;
+}
+
+/* ---------- แถบล่าง ---------- */
+#hud .build { position: absolute; left: 0; right: 0; bottom: 8px; height: 150px; }
+#hud .cards { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; gap: 10px; }
+#hud .card {
+  position: relative; width: 128px; height: 140px; padding: 6px 4px; border-radius: 12px; text-align: center;
+  background: rgba(14, 22, 40, 0.88); border: 3px solid #2c3a58; color: #fff;
+}
+#hud .card img { width: 56px; height: 56px; object-fit: contain; display: block; margin: 0 auto; }
+#hud .card .price {
+  position: absolute; top: -8px; right: -8px; width: 30px; height: 30px; border-radius: 50%;
+  background: #ffd23f; color: #231a00; font-weight: 800; font-size: 18px; line-height: 30px;
+}
+#hud .card .name { font-weight: 800; font-size: 16px; line-height: 1.2; margin-top: 2px; }
+#hud .card .desc { font-size: 16px; line-height: 1.15; white-space: pre-line; opacity: 0.85; }
+#hud .card.sel { border-color: #5cc8ff; box-shadow: 0 0 18px 4px rgba(92, 200, 255, 0.75); }
+#hud .card.poor { filter: grayscale(1); opacity: 0.5; }
+
+#hud .side {
+  position: absolute; bottom: 0; left: calc(50% + 352px); display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+}
+#hud .fight {
+  padding: 8px 26px; border-radius: 14px; border: 0; color: #fff; font-size: 34px; font-weight: 800;
+  background: linear-gradient(180deg, #ff9a2e, #e8321e); box-shadow: 0 4px 0 #8f1c10;
+}
+#hud .fight:disabled { filter: grayscale(0.8); opacity: 0.45; cursor: default; }
+#hud .fight.ready { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 4px 0 #8f1c10, 0 0 22px 6px rgba(255, 150, 40, 0.7); } }
+#hud .clear {
+  padding: 4px 10px; border-radius: 10px; border: 0; background: rgba(8, 12, 22, 0.8); color: #fff; font-size: 16px; font-weight: 700;
+}
+#hud .removehint {
+  position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: 2px 12px; border-radius: 8px; background: rgba(8, 12, 22, 0.6);
+}
+#hud .toast {
+  position: absolute; bottom: 184px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: 6px 18px; border-radius: 10px; background: rgba(60, 8, 8, 0.9); color: #ff8a8a; font-weight: 800; font-size: 20px;
+}
+
+/* ---------- หน้าแรก ---------- */
+#hud .titlescreen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding-top: 8vh; gap: 12px; text-align: center; background: linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0) 55%);
+}
+#hud .titlescreen h1 { margin: 0; font-size: 64px; font-weight: 800; letter-spacing: 3px; text-shadow: 0 4px 16px rgba(0,0,0,0.7); }
+#hud .titlescreen p { margin: 0; font-size: 24px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+#hud .titlescreen button {
+  margin-top: 12px; padding: 12px 48px; font-size: 30px; font-weight: 800; border: 0; border-radius: 14px; color: #fff;
+  background: linear-gradient(180deg, #4aa8ff, #1f5fd6); box-shadow: 0 4px 0 #123a85;
+}
+
+/* ---------- ฉากคนสั่ง AI ---------- */
+#hud .cutscene { position: absolute; inset: 0; background: #07080c; pointer-events: auto; cursor: pointer; overflow: hidden; }
+#hud .cutscene .stage { position: absolute; left: 50%; top: 50%; width: 900px; height: 560px; margin: -280px 0 0 -450px; }
+#hud .cutscene h2 { position: absolute; top: 14px; left: 0; right: 0; margin: 0; text-align: center; font-size: 38px; font-weight: 800; }
+#hud .cutscene .monitor {
+  position: absolute; left: 50px; top: 100px; width: 500px; height: 280px; padding: 22px; border-radius: 10px;
+  background: #1a0508; border: 4px solid #5a1018; box-shadow: 0 0 60px 10px rgba(255, 30, 30, 0.45), inset 0 0 40px rgba(255, 30, 30, 0.25);
+  font-family: Consolas, 'Courier New', monospace; font-size: 22px; line-height: 1.5; color: #ff5a5a;
+}
+#hud .cutscene .cursor { animation: blink 0.6s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#hud .cutscene .person { position: absolute; left: 190px; top: 300px; }
+#hud .cutscene .arm {
+  position: absolute; left: 330px; top: 468px; width: 380px; height: 28px; margin-top: -14px; border-radius: 14px;
+  background: #020203; transform-origin: 14px 50%; transform: rotate(70deg); transition: transform 0.35s ease-in;
+}
+#hud .cutscene .arm.reach { transform: rotate(-12deg); }
+#hud .cutscene .bigbtn {
+  position: absolute; left: 640px; top: 330px; width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff6b6b, #c40f0f 65%); border: 6px solid #3a0505; box-shadow: 0 10px 0 #3a0505;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+#hud .cutscene .bigbtn.press { transform: translateY(8px); box-shadow: 0 2px 0 #3a0505; }
+#hud .cutscene .flash { position: absolute; inset: 0; background: #ff2a2a; opacity: 0; pointer-events: none; }
+#hud .cutscene .flash.on { animation: flash 0.5s ease-out; }
+@keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+/* ---------- ผล ---------- */
+#hud .resulttext {
+  position: absolute; top: 70px; left: 0; right: 0; text-align: center; font-size: 84px; font-weight: 800;
+  text-shadow: 0 4px 18px rgba(0,0,0,0.75);
+}
+#hud .resulttext.blue { color: #5cb4ff; }
+#hud .resulttext.red { color: #ff8a8a; }
+#hud .resulttext.draw { color: #ffd23f; }
+#hud .resultbtn {
+  position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%); padding: 12px 40px; border: 0; border-radius: 14px;
+  font-size: 30px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #ff9a2e, #e8321e); box-shadow: 0 4px 0 #8f1c10;
+}
+
+/* ---------- ฉากจบ ---------- */
+#hud .ending { position: absolute; inset: 0; text-align: center; }
+#hud .ending h2 { position: absolute; top: 40px; left: 0; right: 0; margin: 0; font-size: 60px; font-weight: 800; text-shadow: 0 4px 18px rgba(0,0,0,0.7); }
+#hud .ending p { position: absolute; top: 120px; left: 0; right: 0; margin: 0; font-size: 26px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+#hud .ending button {
+  position: absolute; bottom: 36px; left: 50%; transform: translateX(-50%); padding: 12px 44px; border: 0; border-radius: 14px;
+  font-size: 30px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #4aa8ff, #1f5fd6); box-shadow: 0 4px 0 #123a85;
+  opacity: 0; transition: opacity 1.5s;
+}
+#hud .ending button.show { opacity: 1; }
+
+#hud .loading {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; background: #07080c;
+}

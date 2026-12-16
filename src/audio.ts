@@ -1,0 +1,82 @@
+/** เสียงด้วย Web Audio ล้วน ไม่มีไฟล์เสียง */
+export class Sfx {
+  muted = false;
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private last = new Map<string, number>();
+
+  unlock(): void {
+    if (!this.ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.5;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : 0.5;
+  }
+
+  /** คืน true ถ้าเล่นได้ (พ้นช่วงห่างขั้นต่ำแล้ว) */
+  private gate(name: string, gap: number): boolean {
+    if (!this.ctx || !this.master) return false;
+    const now = this.ctx.currentTime;
+    if (now - (this.last.get(name) ?? -9) < gap) return false;
+    this.last.set(name, now);
+    return true;
+  }
+
+  private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol = 0.4, delay = 0): void {
+    const c = this.ctx!, t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.master!);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  private noise(cutoff: number, dur: number, vol = 0.5): void {
+    const c = this.ctx!, t = c.currentTime;
+    const buf = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * dur)), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
+    const g = c.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g).connect(this.master!);
+    src.start(t);
+  }
+
+  click(): void { if (this.gate('click', 0.03)) this.tone('square', 660, 660, 0.06, 0.25); }
+  place(): void { if (this.gate('place', 0.03)) this.tone('triangle', 520, 880, 0.08); }
+  remove(): void { if (this.gate('remove', 0.03)) this.tone('triangle', 600, 300, 0.1); }
+  hit(): void { if (this.gate('hit', 0.06)) { this.noise(1500, 0.08, 0.4); this.tone('square', 180, 90, 0.08, 0.25); } }
+  shoot(): void { if (this.gate('shoot', 0.05)) this.tone('square', 1300, 400, 0.09, 0.12); }
+  explode(): void { if (this.gate('explode', 0.08)) { this.noise(700, 0.6, 0.7); this.tone('sine', 90, 40, 0.6, 0.6); } }
+  smash(): void { if (this.gate('smash', 0.1)) { this.noise(400, 0.35, 0.7); this.tone('sine', 70, 35, 0.35, 0.6); } }
+  boing(): void { if (this.gate('boing', 0.1)) this.tone('sine', 300, 700, 0.25, 0.35); }
+  win(): void {
+    if (!this.gate('win', 0.5)) return;
+    [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.14, 0.4, i * 0.12));
+    this.tone('triangle', 1047, 1047, 0.6, 0.4, 0.48);
+  }
+  lose(): void {
+    if (!this.gate('lose', 0.5)) return;
+    [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f, 0.24, 0.4, i * 0.22));
+  }
+  alarm(): void {
+    if (!this.gate('alarm', 0.3)) return;
+    this.tone('sawtooth', 880, 660, 0.25, 0.3);
+    this.tone('sawtooth', 880, 660, 0.25, 0.3, 0.3);
+  }
+}
