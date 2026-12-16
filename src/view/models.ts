@@ -8,16 +8,78 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- เปลี่ยนเป็นไฟล์ .glb: แก้แค่ตรงนี้ ----------
 // วางไฟล์ไว้ใน public/models/ แล้วใส่ชื่อไฟล์ เช่น { puncher: 'puncher.glb' }
-// ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · ทั้งตัวถูกย้อมสีทีม (ฟ้า/แดง) ทับลายผิวของโมเดล
+// ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · คงสีเดิมของโมเดล แล้วใส่เส้นขอบเรืองสีทีม (ฟ้า/แดง) รอบตัว
 const GLB_FILES: Partial<Record<UnitKind, string>> = {
   puncher: 'puncher.glb', shield: 'shield.glb', gunner: 'gunner.glb', drone: 'drone.glb', giant: 'giant.glb',
 };
 
 interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number }
 const glbCache = new Map<UnitKind, UnitAsset>();
-/** ลายผิวโมเดลเป็นโลหะเทาเข้ม คูณสีทีมเพิ่มให้ไม่มืดเกินไป */
-const GLB_TINT_BOOST = 2.4;
-const GLB_GLOW = 0.22;
+/** ความหนาเส้นขอบ (หน่วยหน้าจอ NDC คงที่ไม่ว่าจะซูมแค่ไหน ~2.5px ที่จอกว้าง 1366) */
+const OUTLINE_WIDTH = 0.0031;
+/** ดันเปลือกไปด้านหลังเล็กน้อย ให้เห็นแค่ขอบนอก ไม่ทะลุเป็นเส้นกลางตัว */
+const OUTLINE_DEPTH_BIAS = 0.0002;
+const OUTLINE_COLOR: Record<EyeLook, string> = { blue: '#3fc4ff', red: '#ff2b2b' };
+
+/** normal ที่เฉลี่ยตามตำแหน่ง ให้เส้นขอบไม่แตกตรงขอบคม (คำนวณครั้งเดียวต่อ geometry) */
+function outlineNormals(g: THREE.BufferGeometry): void {
+  if (g.getAttribute('outlineNormal')) return;
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const sum = new Map<string, THREE.Vector3>();
+  const key = (i: number): string => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    let v = sum.get(k);
+    if (!v) { v = new THREE.Vector3(); sum.set(k, v); }
+    if (nor) v.x += nor.getX(i), v.y += nor.getY(i), v.z += nor.getZ(i);
+  }
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = sum.get(key(i))!;
+    const l = v.length() || 1;
+    out[i * 3] = v.x / l; out[i * 3 + 1] = v.y / l; out[i * 3 + 2] = v.z / l;
+  }
+  g.setAttribute('outlineNormal', new THREE.BufferAttribute(out, 3));
+}
+
+/** เปลือกด้านหลังที่ดันออกตาม normal บนหน้าจอ = เส้นขอบรอบตัว */
+function outlineMaterial(look: EyeLook): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(OUTLINE_COLOR[look]) }, uWidth: { value: OUTLINE_WIDTH }, uBias: { value: OUTLINE_DEPTH_BIAS } },
+    vertexShader: `
+      attribute vec3 outlineNormal;
+      uniform float uWidth;
+      uniform float uBias;
+      void main() {
+        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * outlineNormal);
+        vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
+        float len = length(dir);
+        if (len > 1e-5) clip.xy += dir / len * uWidth * clip.w;
+        clip.z += uBias * clip.w;
+        gl_Position = clip;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      void main() { gl_FragColor = vec4(uColor, 1.0); }`,
+    side: THREE.BackSide,
+    toneMapped: false,
+  });
+}
+
+function addOutline(inst: THREE.Object3D, mat: THREE.ShaderMaterial): void {
+  const meshes: THREE.Mesh[] = [];
+  inst.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  for (const mesh of meshes) {
+    outlineNormals(mesh.geometry);
+    const shell = new THREE.Mesh(mesh.geometry, mat);
+    shell.castShadow = false;
+    shell.receiveShadow = false;
+    shell.raycast = () => {};
+    mesh.add(shell);
+  }
+}
 
 /** โหลดไฟล์ใน GLB_FILES (ไม่มีไฟล์ = ไม่ทำอะไร) ไฟล์ที่โหลดไม่ได้ใช้รูปทรงพื้นฐานแทน */
 export async function loadUnitModels(): Promise<void> {
@@ -60,7 +122,7 @@ function prepareGlb(kind: UnitKind, scene: THREE.Object3D): UnitAsset {
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(conv) : conv(mesh.material);
   });
   template.updateMatrixWorld(true);
-  return { template, height, tint: '*', triangles: Math.round(triangles) };
+  return { template, height, tint: null, triangles: Math.round(triangles) };
 }
 
 /** ขยายภาพหุ่นให้อ่านง่าย ไม่มีผลกับ sim */
@@ -158,6 +220,7 @@ interface Parts {
   triangle: THREE.Object3D;
   rotors: THREE.Object3D[];
   arms: THREE.Object3D[];
+  outline?: THREE.ShaderMaterial;
 }
 
 function addSymbol(parent: THREE.Object3D, x: number, y: number, z: number, s: number, flat: boolean):
@@ -189,6 +252,7 @@ function finishModel(kind: UnitKind, team: Team, root: THREE.Group, p: Parts, he
     setEyes(look, intensity = EYE_INTENSITY) {
       p.eyeMat.emissive.set(EYE_COLOR[look]);
       p.eyeMat.emissiveIntensity = intensity;
+      p.outline?.uniforms.uColor.value.set(OUTLINE_COLOR[look]);   // ตอนเปลี่ยนฝั่ง ขอบเปลี่ยนสีตามตา
     },
     setSymbol(look) {
       p.circle.visible = look === 'blue';
@@ -196,6 +260,7 @@ function finishModel(kind: UnitKind, team: Team, root: THREE.Group, p: Parts, he
     },
     dispose() {
       p.eyeMat.dispose();
+      p.outline?.dispose();
       for (const m of p.paintMats) m.dispose();
       root.traverse((o) => { if (o.userData.ownGeometry) (o as THREE.Mesh).geometry.dispose(); });
     },
@@ -473,11 +538,7 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
   const tint = asset.tint?.toLowerCase();
   for (const m of new Set(clones.values())) {
     if (eyeSet.has(m)) continue;
-    if (tint && (tint === '*' || m.name.toLowerCase() === tint)) {
-      m.color.set(TEAM_BODY[team]).multiplyScalar(GLB_TINT_BOOST);
-      m.emissive.set(TEAM_BODY[team]).multiplyScalar(GLB_GLOW);   // ให้เห็นสีทีมในด่านมืด
-      tinted++;
-    }
+    if (tint && m.name.toLowerCase() === tint) { m.color.set(TEAM_BODY[team]); tinted++; }
     paintMats.push(m);
   }
   if (tint && tinted === 0 && !warnedTint.has(kind)) {
@@ -497,8 +558,11 @@ function buildFromAsset(kind: UnitKind, team: Team, asset: UnitAsset): UnitModel
     sym = addSymbol(body, anchors.sym.x, anchors.sym.y, anchors.sym.z, symScale, anchors.symFlat);
   }
 
+  const outline = outlineMaterial(teamLook(team));
+  addOutline(inst, outline);
+
   return finishModel(kind, team, root, {
-    body, eyeMat, paintMats, circle: sym.circle, triangle: sym.triangle, rotors, arms,
+    body, eyeMat, paintMats, circle: sym.circle, triangle: sym.triangle, rotors, arms, outline,
   }, asset.height, 'gltf', asset.triangles);
 }
 
