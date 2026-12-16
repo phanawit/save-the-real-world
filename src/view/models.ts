@@ -120,12 +120,22 @@ function lockRootMotion(clip: THREE.AnimationClip): void {
   }
 }
 
-/** เวลาในคลิปโจมตีที่ "โดน" (วินาที) ให้ตรงกับจังหวะที่ sim ทำดาเมจ */
-const ATTACK_HIT_TIME: Partial<Record<UnitKind, number>> = { giant: 1.85 };
-/** เริ่มเล่นก่อนจังหวะโดนกี่วินาที (ของคลิป) ให้เห็นท่าง้าง */
-const ATTACK_LEAD: Partial<Record<UnitKind, number>> = { giant: 0.45 };
-/** ความเร็วเล่นท่าโจมตี */
-const ATTACK_SPEED: Partial<Record<UnitKind, number>> = { giant: 2.5 };
+/**
+ * ท่าโจมตีจากคลิป (เวลาเป็นวินาทีของคลิป วัดจากไฟล์จริง)
+ * hits   = จังหวะที่ "โดน" ในคลิป ถ้ามีหลายจังหวะจะวนใช้ทีละจังหวะ (เช่น หมัดซ้าย/ขวา)
+ * lead   = เริ่มเล่นก่อนจังหวะโดนกี่วินาที (ท่าง้าง)
+ * follow = เล่นต่อหลังจังหวะโดนกี่วินาที แล้วกลับท่าเดิน/ยืน
+ * speed  = ความเร็วเล่น (ตีถี่ต้องเร่ง)
+ * hold   = เล็งค้างไว้ที่จังหวะโดนตลอดช่วงที่ยังยิงอยู่ (มือปืน)
+ */
+interface AttackCfg { hits: number[]; lead: number; follow: number; speed: number; hold?: boolean }
+const ATTACK_CFG: Partial<Record<UnitKind, AttackCfg>> = {
+  giant: { hits: [1.85], lead: 0.45, follow: 1.1, speed: 2.5 },          // ยกสองมือทุบ
+  puncher: { hits: [1.16, 1.52], lead: 0.2, follow: 0.2, speed: 1.4 },   // หมัดซ้าย แล้วหมัดขวา
+  gunner: { hits: [1.0], lead: 0.8, follow: 0, speed: 2.2, hold: true }, // ยกแขนเล็งแล้วค้างไว้
+};
+/** มือปืนเลิกเล็ง ถ้าไม่ได้ยิงนานเท่านี้ (วินาที) */
+const HOLD_RELEASE = 1.2;
 
 export interface UnitAnim {
   /** moving = กำลังเดิน · active = false ตอนตาย/เต้น (ค้างท่าไว้) */
@@ -145,29 +155,48 @@ function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationCl
   if (walk) { walk.play(); walk.timeScale = 0; walk.time = 0; }
   else if (atk) { atk.play(); atk.paused = true; atk.time = 0; }
   mixer.update(0);
-  const speed = ATTACK_SPEED[kind] ?? 1;
-  let atkLeft = 0;
+
+  const cfg: AttackCfg = ATTACK_CFG[kind] ?? { hits: [0], lead: 0, follow: atkClip?.duration ?? 0, speed: 1 };
+  let hitIdx = 0;
+  let atkLeft = 0;          // เวลาจริงที่ท่าโจมตีเหลือ (โหมดเล่นครั้งเดียว)
+  let aiming = false;       // โหมดเล็งค้าง: กำลังยกแขน/เล็งอยู่
+  let sinceAttack = 99;
   let wasMoving = false;
+
+  const backToWalk = (moving: boolean): void => {
+    if (!walk || !atk) return;
+    walk.reset(); walk.time = 0; walk.timeScale = moving ? 1 : 0; walk.play();
+    walk.crossFadeFrom(atk, 0.25, false);
+  };
+
   return {
     attack() {
       if (!atk) return;
-      const start = Math.max(0, (ATTACK_HIT_TIME[kind] ?? 0) - (ATTACK_LEAD[kind] ?? 0));
+      sinceAttack = 0;
+      if (cfg.hold && aiming) return;   // เล็งค้างอยู่แล้ว ยิงต่อได้เลย
+      const hit = cfg.hits[hitIdx % cfg.hits.length];
+      hitIdx++;
+      const start = Math.max(0, hit - cfg.lead);
       atk.reset();
+      atk.paused = false;
       atk.time = start;
-      atk.timeScale = speed;
+      atk.timeScale = cfg.speed;
       atk.setEffectiveWeight(1);
       atk.play();
       if (walk) atk.crossFadeFrom(walk, 0.08, false);
-      atkLeft = (atk.getClip().duration - start) / speed;
+      atkLeft = (hit - start + cfg.follow) / cfg.speed;
+      aiming = !!cfg.hold;
     },
     update(dt, moving, active) {
       if (!active) return;
-      if (atkLeft > 0) {
+      sinceAttack += dt;
+      if (aiming) {
+        // ถึงจังหวะเล็งแล้วค้างไว้ · เดินหรือไม่ได้ยิงนานแล้ว = ลดแขนกลับท่าเดิน
+        if (atkLeft > 0) { atkLeft -= dt; if (atkLeft <= 0 && atk) atk.paused = true; }
+        if (moving || sinceAttack > HOLD_RELEASE) { aiming = false; atkLeft = 0; if (atk) atk.paused = false; backToWalk(moving); }
+      } else if (atkLeft > 0) {
         atkLeft -= dt;
-        if (atkLeft <= 0 && walk && atk) {
-          walk.reset(); walk.time = 0; walk.timeScale = moving ? 1 : 0; walk.play();
-          walk.crossFadeFrom(atk, 0.25, false);
-        }
+        if (atkLeft <= 0) backToWalk(moving);
       } else if (walk) {
         if (moving && !wasMoving) walk.timeScale = 1;
         if (!moving && wasMoving) { walk.timeScale = 0; walk.time = 0; }
