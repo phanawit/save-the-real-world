@@ -245,7 +245,7 @@ export class Game {
       }
     };
     ring(0, 5, 7000);
-    ring(1, 8.5, 7100);
+    ring(0, 8.5, 7100);   // ฉลองเฉพาะฝั่งเรา (ศัตรูไม่ลุกขึ้นมาร่วม)
     states.push(toState(7200, 'giant', 0, 0, 0, 0, 0));
     this.units.sync(states);
     this.units.danceAll();
