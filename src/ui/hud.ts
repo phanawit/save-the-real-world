@@ -91,9 +91,11 @@ export class Hud {
 
     // หน้าแรก
     this.titleEl = el('div', 'titlescreen hidden', this.root);
-    el('h1', '', this.titleEl, S.title);
-    el('p', '', this.titleEl, S.tagline);
-    const startBtn = el('button', '', this.titleEl, S.start);
+    const art = el('div', 'titleart', this.titleEl);
+    art.style.backgroundImage = `url(${import.meta.env.BASE_URL}ui/title.webp)`;
+    // ปุ่ม START อยู่ในภาพแล้ว: วางพื้นที่กดทับให้ตรงตำแหน่งปุ่ม
+    const startBtn = el('button', 'starthit', art);
+    startBtn.setAttribute('aria-label', S.start);
     startBtn.addEventListener('click', () => h.onStart());
 
     // ผล
@@ -114,10 +116,16 @@ export class Hud {
   }
 
   showLoading(on: boolean): void { this.loadingEl.classList.toggle('hidden', !on); }
-  setMuted(m: boolean): void { this.soundBtn.textContent = m ? S.soundOff : S.soundOn; }
+  setMuted(m: boolean): void {
+    this.soundBtn.textContent = m ? S.soundOff : S.soundOn;
+    this.soundBtn.classList.toggle('muted', m);
+  }
 
   // ---------- หน้าแรก ----------
-  showTitle(on: boolean): void { this.titleEl.classList.toggle('hidden', !on); }
+  showTitle(on: boolean): void {
+    this.titleEl.classList.toggle('hidden', !on);
+    this.root.classList.toggle('titlemode', on);   // หน้าแรก: ปุ่มเสียงเป็นไอคอนแบบในภาพ
+  }
 
   // ---------- ฉากคนสั่ง AI ----------
   /** เล่นฉาก 3 วินาที คลิกข้ามได้ onDone เรียกตอนจบ */

@@ -4,7 +4,6 @@ import type { UnitKind } from './config';
 export const S = {
   loading: 'Loading…',
   title: 'SAVE THE REAL WORLD',
-  tagline: 'Both sides have the same robots. The difference is who controls them.',
   start: 'Start Game',
 
   cutsceneHeading: 'Someone ordered the AI…',
