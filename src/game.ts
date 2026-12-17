@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, buffedStats, classCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -248,15 +248,15 @@ export class Game {
     this.hud.setTop({ level: this.levelIdx + 1, budgetLeft: left, budget: lv.budget, blue: this.placed.length, red: lv.enemies.length, time: null });
     this.hud.updateBuild({
       selected: this.selected, budgetLeft: left, canFight: this.placed.length > 0, hasPlaced: this.placed.length > 0,
-      classCount: classCounts(this.placed.map((p) => p.kind)),
+      kindCount: kindCounts(this.placed.map((p) => p.kind)),
       tutorial: this.levelIdx === 0 ? (this.placed.length > 0 ? 2 : this.selected ? 1 : 0) : null,
     });
   }
 
   startBattle(): void {
     const spawns: SpawnSpec[] = [];
-    // บัฟคลาส: คลาสที่มีครบ 2 ตัวขึ้นไป หุ่นคลาสนั้นของเราได้ค่าเพิ่ม
-    const counts = classCounts(this.placed.map((p) => p.kind));
+    // บัฟ: หุ่นชนิดเดียวกันครบ 2 ตัวขึ้นไป ได้บัฟตามคลาสของมัน
+    const counts = kindCounts(this.placed.map((p) => p.kind));
     for (const p of this.placed) spawns.push({ kind: p.kind, team: 0, x: p.x, z: p.z, stats: buffedStats(p.kind, counts) });
     for (const e of LEVELS[this.levelIdx].enemies) spawns.push({ kind: e.kind, team: 1, x: e.x, z: e.z });
     this.resetScene();

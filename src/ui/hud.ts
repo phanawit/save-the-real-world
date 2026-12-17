@@ -25,8 +25,8 @@ export interface BuildInfo {
   selected: UnitKind | null; budgetLeft: number; canFight: boolean; hasPlaced: boolean;
   /** ขั้นสอนเล่นปัจจุบัน 0-2 หรือ null ถ้าไม่แสดง (3 = ทำครบแล้ว) */
   tutorial: number | null;
-  /** จำนวนหุ่นที่วางแล้วในแต่ละคลาส (ไว้โชว์บัฟ) */
-  classCount: Record<UnitClass, number>;
+  /** จำนวนหุ่นที่วางแล้วแต่ละชนิด (ไว้โชว์บัฟ) */
+  kindCount: Record<UnitKind, number>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
@@ -49,6 +49,7 @@ export class Hud {
   private cards = new Map<UnitKind, HTMLElement>();
   private tabs = new Map<UnitClass, HTMLElement>();
   private tabCount = new Map<UnitClass, HTMLElement>();
+  private cardCount = new Map<UnitKind, HTMLElement>();
   private curClass: UnitClass = 'fighter';
   private lastSelected: UnitKind | null = null;
   private stats: HTMLElement;
@@ -113,7 +114,7 @@ export class Hud {
       // บัฟ: ตัวนับ (มุมขวาบน) + ป้ายโบนัสเหนือแท็บ เมื่อครบ BUFF_MIN
       this.tabCount.set(cl.id, el('div', 'tcount', t));
       el('div', 'tbuff', t, buffText(cl.id));
-      t.title = `${CLASS_TEXT[cl.id]} ×${BUFF_MIN}: ${buffText(cl.id)}`;
+      t.title = `${BUFF_MIN}× same robot: ${buffText(cl.id)}`;
       t.addEventListener('click', () => this.setClass(cl.id));
       this.tabs.set(cl.id, t);
     }
@@ -127,6 +128,7 @@ export class Hud {
       el('div', 'key', c, String(i + 1));
       el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
+      this.cardCount.set(k, el('div', 'ccount hidden', c));
       c.addEventListener('click', () => h.onCard(UNIT_KINDS.indexOf(k)));
       // ชี้การ์ด = โชว์ค่าพลังติดปลายเมาส์
       c.addEventListener('pointerenter', (e) => this.showStats(k, e.clientX, e.clientY));
@@ -321,8 +323,15 @@ export class Hud {
   }
 
   updateBuild(b: BuildInfo): void {
+    // บัฟนับเฉพาะหุ่นชนิดเดียวกัน: การ์ดโชว์จำนวนของตัวเอง แท็บโชว์ตัวที่ใกล้ครบที่สุดในคลาส
+    for (const [k, cnt] of this.cardCount) {
+      const n = b.kindCount[k];
+      cnt.textContent = `${Math.min(n, BUFF_MIN)}/${BUFF_MIN}`;
+      cnt.classList.toggle('hidden', n === 0);
+      this.cards.get(k)!.classList.toggle('buffed', n >= BUFF_MIN);
+    }
     for (const [cl, t] of this.tabs) {
-      const n = b.classCount[cl];
+      const n = Math.max(...UNIT_CLASSES.find((c) => c.id === cl)!.units.map((k) => b.kindCount[k]));
       t.classList.toggle('buffed', n >= BUFF_MIN);
       const cnt = this.tabCount.get(cl)!;
       cnt.textContent = `${Math.min(n, BUFF_MIN)}/${BUFF_MIN}`;

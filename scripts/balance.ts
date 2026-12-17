@@ -1,6 +1,6 @@
 // จำลองการสู้ทุกทีมที่เป็นไปได้ของแต่ละด่าน หลาย seed หลายแบบการวาง แล้วเช็กเป้าหมายสมดุลในสเปกข้อ 9
 // รัน: npm run balance   (ออกด้วย code 1 ถ้าไม่ผ่านเป้าหมาย)
-import { LEVELS, PLACE_GRID, UNITS, UNIT_KINDS, buffedStats, cellCenter, classCounts, type Cell, type UnitKind } from '../src/config';
+import { LEVELS, PLACE_GRID, UNITS, UNIT_KINDS, buffedStats, cellCenter, kindCounts, type Cell, type UnitKind } from '../src/config';
 import { Battle, makeRng, type SpawnSpec } from '../src/sim/battle';
 
 const SEEDS = [1, 2, 3];
@@ -71,7 +71,7 @@ const LAYOUTS: Record<string, (t: Team, seed: number) => SpawnSpec[]> = {
 
 /** บัฟคลาสแบบเดียวกับในเกม (เฉพาะทีมเรา) */
 function withBuffs(spawns: SpawnSpec[]): SpawnSpec[] {
-  const counts = classCounts(spawns.map((s) => s.kind));
+  const counts = kindCounts(spawns.map((s) => s.kind));
   return spawns.map((s) => ({ ...s, stats: buffedStats(s.kind, counts) }));
 }
 

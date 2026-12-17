@@ -83,7 +83,7 @@ export const UNIT_RATING: Record<UnitKind, { hp: number; atk: number }> = {
   giant: { hp: 5, atk: 5 },
 };
 
-// ---------- บัฟคลาส: วางหุ่นคลาสเดียวกันตั้งแต่ BUFF_MIN ตัว หุ่นคลาสนั้นของเราแรงขึ้น (ศัตรูไม่ได้) ----------
+// ---------- บัฟ: วางหุ่นชนิดเดียวกันตั้งแต่ BUFF_MIN ตัว หุ่นชนิดนั้นของเราได้บัฟตามคลาส (ศัตรูไม่ได้) ----------
 export const BUFF_MIN = 2;
 export interface BuffMul { damage: number; hp: number; interval: number }
 export const CLASS_BUFF: Record<UnitClass, BuffMul> = {
@@ -92,17 +92,17 @@ export const CLASS_BUFF: Record<UnitClass, BuffMul> = {
   range: { damage: 1.45, hp: 1, interval: 1.25 },    // ยิงช้าลง แต่แรงขึ้น (ดาเมจต่อวินาทีเพิ่มราว 16%)
 };
 
-/** จำนวนหุ่นแต่ละคลาสในทีม */
-export function classCounts(kinds: UnitKind[]): Record<UnitClass, number> {
-  const n: Record<UnitClass, number> = { fighter: 0, tank: 0, range: 0 };
-  for (const k of kinds) n[classOf(k)]++;
+/** จำนวนหุ่นแต่ละชนิดในทีม */
+export function kindCounts(kinds: UnitKind[]): Record<UnitKind, number> {
+  const n: Record<UnitKind, number> = { puncher: 0, shield: 0, gunner: 0, drone: 0, giant: 0 };
+  for (const k of kinds) n[k]++;
   return n;
 }
 
-/** ค่าหุ่นหลังบัฟ ถ้าคลาสของมันมีครบ BUFF_MIN ในทีม · ไม่ครบ = ค่าเดิม */
-export function buffedStats(kind: UnitKind, counts: Record<UnitClass, number>): UnitStats {
+/** ค่าหุ่นหลังบัฟ ถ้ามีหุ่นชนิดเดียวกันครบ BUFF_MIN ในทีม · ไม่ครบ = ค่าเดิม */
+export function buffedStats(kind: UnitKind, counts: Record<UnitKind, number>): UnitStats {
   const base = UNITS[kind];
-  if (counts[classOf(kind)] < BUFF_MIN) return base;
+  if (counts[kind] < BUFF_MIN) return base;
   const b = CLASS_BUFF[classOf(kind)];
   return { ...base, damage: base.damage * b.damage, hp: base.hp * b.hp, interval: base.interval * b.interval };
 }

@@ -275,3 +275,10 @@
 #hud .tab.buffed::before { background: #ffd23f; animation: buffglow 1.4s ease-in-out infinite; }
 #hud .tab.buffed img { opacity: 1; filter: drop-shadow(0 0 8px rgba(255, 210, 63, 0.9)); }
 @keyframes buffglow { 50% { filter: drop-shadow(0 0 6px #ffd23f); } }
+/* ตัวนับบนการ์ด (บัฟนับหุ่นชนิดเดียวกัน) */
+#hud .card .ccount {
+  position: absolute; right: 0; top: 50px; padding: 0 6px; border-radius: 8px; font-size: 12px; font-weight: 800; line-height: 18px;
+  background: rgba(8, 12, 22, 0.85); color: #fff; border: 1px solid rgba(255, 255, 255, 0.5);
+}
+#hud .card.buffed .ccount { background: #ffd23f; color: #231a00; border-color: #fff3b0; }
+#hud .card.buffed .portrait { border-color: #ffd23f; box-shadow: 0 0 14px 3px rgba(255, 210, 63, 0.7); }
