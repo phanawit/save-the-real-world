@@ -11,6 +11,7 @@ import { createUnitModel, type UnitModel } from './view/models';
 import { S } from './strings';
 import { INTRO_SHOTS, ShotPlayer } from './view/cinematic';
 import { Finisher } from './view/finisher';
+import { BossReveal } from './ui/bossReveal';
 import type { SimUnit } from './sim/battle';
 
 /** ตารางสำหรับโชว์ระยะโจมตี: ช่องขนาดเดียวกับช่องวาง ต่อลงไปถึงฝั่งศัตรูจนสุดลาน */
@@ -21,7 +22,7 @@ const RANGE_GRID = {
   minZ: PLACE_ZONE.minZ - RANGE_ROWS_AHEAD * CELL_D,
 };
 
-export type Phase = 'title' | 'intro' | 'cutscene' | 'place' | 'battle' | 'finisher' | 'result' | 'ending';
+export type Phase = 'title' | 'intro' | 'cutscene' | 'place' | 'battle' | 'finisher' | 'result' | 'boss' | 'ending';
 
 export interface PlacedUnit { id: number; kind: UnitKind; x: number; z: number }
 
@@ -66,6 +67,8 @@ export class Game {
   private ghosts = new Map<UnitKind, UnitModel>();
   /** คัตซีนเปิดเมือง (หลังกด START) */
   intro: ShotPlayer | null = null;
+  /** ฉากเปิดตัวบอส (หลังชนะด่านสุดท้าย) */
+  private bossReveal: BossReveal | null = null;
   /** ฉากปิดท้ายที่กำลังเล่น / ที่รอเล่นเมื่อการต่อสู้จบ */
   finisher: Finisher | null = null;
   private pendingFinish: { killer: SimUnit; victim: SimUnit } | null = null;
@@ -326,8 +329,19 @@ export class Game {
     this.cam.focusOn(cx / n, cz / n);
     const last = this.levelIdx >= LEVELS.length - 1;
     this.hud.showResult('blue', 4500, () => {
-      if (last) this.goEnding();
+      if (last) this.playBossReveal();
       else { this.levelIdx++; this.startLevel(); }
+    });
+  }
+
+  /** ชนะด่านสุดท้าย: คลิปเปิดตัวบอสพร้อมเพลง (ด่านบอสจะมาทีหลัง ตอนนี้ไปฉากจบต่อ) */
+  playBossReveal(): void {
+    this.phase = 'boss';
+    this.hud.setTop(null); this.hud.showHelp(false);
+    this.sfx.setDroneHum(0);
+    this.bossReveal = new BossReveal(document.body, this.sfx.muted, () => {
+      this.bossReveal = null;
+      this.goEnding();
     });
   }
 
@@ -374,6 +388,7 @@ export class Game {
   /** SPACE ข้ามคัตซีนเปิด (เลือกหุ่นด้วยการคลิกการ์ดเท่านั้น ไม่มีปุ่มลัดตัวเลข) */
   private onKey(e: KeyboardEvent): void {
     if (e.code === 'Space' && this.phase === 'intro') { e.preventDefault(); this.skipIntro(); }
+    else if (e.code === 'Space' && this.phase === 'boss') { e.preventDefault(); this.bossReveal?.finish(); }
   }
 
   private onPointerMove(e: PointerEvent): void {
