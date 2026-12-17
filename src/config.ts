@@ -87,9 +87,9 @@ export const UNIT_RATING: Record<UnitKind, { hp: number; atk: number }> = {
 export const BUFF_MIN = 2;
 export interface BuffMul { damage: number; hp: number; interval: number }
 export const CLASS_BUFF: Record<UnitClass, BuffMul> = {
-  fighter: { damage: 1.25, hp: 1, interval: 1 },     // ต่อยแรงขึ้น
-  tank: { damage: 1, hp: 1.35, interval: 1 },        // ถึกขึ้น
-  range: { damage: 1.45, hp: 1, interval: 1.25 },    // ยิงช้าลง แต่แรงขึ้น (ดาเมจต่อวินาทีเพิ่มราว 16%)
+  fighter: { damage: 1.15, hp: 1, interval: 1 },     // ต่อยแรงขึ้น 15%
+  tank: { damage: 1, hp: 1.15, interval: 1 },        // ถึกขึ้น 15%
+  range: { damage: 1.15, hp: 1, interval: 1.15 },    // ยิงช้าลง 15% แต่แรงขึ้น 15% ต่อนัด
 };
 
 /** จำนวนหุ่นแต่ละชนิดในทีม */
