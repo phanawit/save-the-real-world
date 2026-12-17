@@ -1,4 +1,4 @@
-/** เสียงด้วย Web Audio · ไฟล์ใน public/sfx: เพลงหน้าแรก (title-music.mp3) กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) โดรนบิน (drone.wav) ระเบิดโดรน (bomb.wav) · ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · ไฟล์ใน public/sfx: เพลงหน้าแรก (title-music.mp3) เสียงพากย์คัตซีนเปิด (intro-voice.mp3) กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) โดรนบิน (drone.wav) ระเบิดโดรน (bomb.wav) · ที่เหลือสร้างเอง */
 /** ความดังเพลงหน้าแรก (0..1) */
 const MUSIC_VOL = 0.55;
 
@@ -17,6 +17,8 @@ export class Sfx {
   private typingStop: (() => void) | null = null;
   /** เพลงหน้าแรก (public/sfx/title-music.mp3) */
   private music: HTMLAudioElement | null = null;
+  /** เสียงพากย์คัตซีนเปิด (public/sfx/intro-voice.mp3) เล่นครั้งเดียว */
+  private voice: HTMLAudioElement | null = null;
   private wantMusic = false;
   private musicFade = 0;
 
@@ -69,6 +71,38 @@ export class Sfx {
     this.muted = m;
     if (this.master) this.master.gain.value = m ? 0 : 0.5;
     if (this.music) this.music.muted = m;
+    if (this.voice) this.voice.muted = m;
+  }
+
+  /**
+   * เสียงพากย์คัตซีนเปิด เล่นครั้งเดียว · onReady(วินาที) เมื่อรู้ความยาว (0 = เล่นไม่ได้)
+   * onEnd เมื่อพากย์จบ
+   */
+  playVoice(onReady: (seconds: number) => void, onEnd: () => void): void {
+    this.stopVoice();
+    const a = new Audio(import.meta.env.BASE_URL + 'sfx/intro-voice.mp3');
+    this.voice = a;
+    a.muted = this.muted;
+    a.volume = 1;
+    let told = false;
+    const ready = (sec: number): void => { if (!told) { told = true; onReady(sec); } };
+    a.addEventListener('loadedmetadata', () => ready(Number.isFinite(a.duration) ? a.duration : 0), { once: true });
+    a.addEventListener('error', () => ready(0), { once: true });
+    a.addEventListener('ended', () => { if (this.voice === a) onEnd(); }, { once: true });
+    window.setTimeout(() => ready(0), 2500);   // โหลดช้าเกิน: เล่นคัตซีนแบบวนเหมือนเดิม
+    a.play().catch(() => { if (told) onEnd(); else ready(0); });   // เล่นไม่ได้: ไม่ต้องรอพากย์
+  }
+
+  /** เวลาที่เสียงพากย์เล่นไปแล้ว (วินาที) · ไม่ได้เล่น = null */
+  voiceTime(): number | null {
+    const v = this.voice;
+    return v && !v.paused ? v.currentTime : null;
+  }
+
+  stopVoice(): void {
+    if (!this.voice) return;
+    this.voice.pause();
+    this.voice = null;
   }
 
   /**

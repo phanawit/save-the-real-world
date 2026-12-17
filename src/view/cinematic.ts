@@ -25,6 +25,16 @@ export class ShotPlayer {
 
   get index(): number { return this.i; }
 
+  /** ตั้งเวลารวมตั้งแต่ต้น (ใช้ตามเวลาเสียงพากย์ ให้ภาพไม่ช้ากว่าเสียงบนเครื่องช้า) */
+  setTime(total: number): void {
+    let t = Math.max(0, total);
+    let i = 0;
+    while (i < this.shots.length - 1 && t >= this.shots[i].dur) { t -= this.shots[i].dur; i++; }
+    if (i !== this.i) this.onCut?.(i);
+    this.i = i;
+    this.t = Math.min(t, this.shots[i].dur);
+  }
+
   /** กระโดดไปช็อต i ที่สัดส่วนเวลา f (ใช้ตรวจภาพ) */
   seek(i: number, f: number): void {
     this.i = Math.max(0, Math.min(this.shots.length - 1, i));

@@ -22,6 +22,9 @@ const RANGE_GRID = {
   minZ: PLACE_ZONE.minZ - RANGE_ROWS_AHEAD * CELL_D,
 };
 
+/** คัตซีนเปิดจบหลังเสียงพากย์จบไปกี่วินาที */
+const INTRO_TAIL = 1;
+
 export type Phase = 'title' | 'intro' | 'cutscene' | 'place' | 'battle' | 'finisher' | 'result' | 'boss' | 'ending';
 
 export interface PlacedUnit { id: number; kind: UnitKind; x: number; z: number }
@@ -67,6 +70,8 @@ export class Game {
   private ghosts = new Map<UnitKind, UnitModel>();
   /** คัตซีนเปิดเมือง (หลังกด START) */
   intro: ShotPlayer | null = null;
+  /** คัตซีนเปิดเดินตามเวลาเสียงพากย์ */
+  private introTimed = false;
   /** ฉากเปิดตัวบอส (หลังชนะด่านสุดท้าย) */
   private bossReveal: BossReveal | null = null;
   /** ฉากปิดท้ายที่กำลังเล่น / ที่รอเล่นเมื่อการต่อสู้จบ */
@@ -179,12 +184,26 @@ export class Game {
     this.baseFov = this.cam.camera.fov;
     this.hud.showCinematic(true, true);
     this.hud.flashScreen('#000000', 700, 1);
-    this.intro = new ShotPlayer(INTRO_SHOTS, true, () => this.hud.flashScreen('#000000', 600, 1));
+    const cut = (): void => this.hud.flashScreen('#000000', 600, 1);
+    this.intro = new ShotPlayer(INTRO_SHOTS, true, cut);
+    this.introTimed = false;
+    // เสียงพากย์เล่นครั้งเดียว: ย่นเวลาช็อตให้พอดีกับพากย์ พากย์จบแล้วเข้าเกมเลย
+    this.sfx.playVoice(
+      (sec) => {
+        if (this.phase !== 'intro' || sec <= 0) return;   // ไม่มีพากย์: วนคัตซีนจนกด SPACE เหมือนเดิม
+        const total = INTRO_SHOTS.reduce((s, x) => s + x.dur, 0);
+        const k = (sec + INTRO_TAIL) / total;
+        this.intro = new ShotPlayer(INTRO_SHOTS.map((s) => ({ ...s, dur: s.dur * k })), false, cut);
+        this.introTimed = true;
+      },
+      () => window.setTimeout(() => this.skipIntro(), INTRO_TAIL * 1000),
+    );
   }
 
   /** จบคัตซีนเปิด (SPACE) แล้วเข้าด่านแรก */
   private skipIntro(): void {
     if (this.phase !== 'intro') return;
+    this.sfx.stopVoice();
     this.intro = null;
     this.endCinematicCamera();
     this.hud.showCinematic(false);
@@ -474,7 +493,12 @@ export class Game {
 
   update(dt: number): void {
     this.hud.showHome(this.phase === 'place' || this.phase === 'battle' || this.phase === 'result');
-    if (this.phase === 'intro' && this.intro) this.intro.update(dt, this.cam.camera);
+    if (this.phase === 'intro' && this.intro) {
+      // มีเสียงพากย์: ภาพเดินตามเวลาเสียง (ซิงก์กันเสมอ)
+      const vt = this.introTimed ? this.sfx.voiceTime() : null;
+      if (vt !== null) { this.intro.setTime(vt); this.intro.update(0, this.cam.camera); }
+      else this.intro.update(dt, this.cam.camera);
+    }
     if (this.phase === 'battle' && this.battle) this.stepBattle(dt);
     if (this.battle) this.fx.syncProjectiles(this.battle.projectiles);
 
