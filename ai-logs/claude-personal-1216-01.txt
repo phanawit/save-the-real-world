@@ -1,0 +1,293 @@
+
+> <ide_opened_file>The user opened the file c:\Users\phana\OneDrive\Documents\G
+  itHub\save-the-real-world\03-units-gltf-assets.md in the IDE. This may or may
+  not be related to the current task.</ide_opened_file>
+
+> ให้เข้าไปอ่านไฟล์ 03-units-gltf-assets.md ทำความเข้าใจหน้าที่ที่ต้องทำ และทำตามไฟล์ที่เขียน
+
+  Read 1 file (ctrl+o to expand)
+
+● Let me check the current repo state.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The repo has only the task briefs, with no code yet (machine 4's step 0 hasn't
+  happened). Let me check what machine 4's and machine 1's briefs specify, so
+  my files fit their scaffolding.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Main has no scaffold yet, so I'm working on branch m3/units and building a
+  local-only scaffold, kept out of commits, to compile and test against.
+  · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Got the specs I need. Now I'll write the core module src/view/models.ts, which
+  builds the primitive robots, maps glTF models onto the UnitModel interface,
+  and renders the card thumbnails.
+
+● Write(src\view\models.ts)
+  ⎿  Wrote 503 lines to src\view\models.ts
+       1 // เครื่อง 3: สร้างภาพหุ่น (รูปทรงพื้นฐาน หรือโมเดล glTF จาก assets.ts) ใ
+         ห้อยู่ในรูป UnitModel เดียวกัน
+       2 import * as THREE from 'three';
+       3 import { RoundedBoxGeometry } from 'three/addons/geometries/Roun
+         dedBoxGeometry.js';
+       4 import { clone as skeletonClone } from 'three/addons/utils/Skele
+         tonUtils.js';
+       5 import type { UnitKind } from '../config';
+       6 import type { Team } from '../sim/battle';
+       7 import { getUnitAsset, type UnitAsset } from './assets';
+     … +496 lines (ctrl+o to expand)
+
+● Now src/view/assets.ts, the manifest and glTF loader with cache, timeout and
+  fallback:
+
+● Write(src\view\assets.ts)
+  ⎿  Wrote 189 lines to src\view\assets.ts
+       1 // เครื่อง 3: โหลด manifest + โมเดล glTF ของหุ่นเก็บใน cache
+       2 // กติกา: ห้าม throw ห้ามค้างเกิน 15 วินาที ไฟล์ไหนเสียให้ข้าม (ใช้รูปทรงพื้นฐา
+         นแทน)
+       3 import * as THREE from 'three';
+       4 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+       5 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decode
+         r.module.js';
+       6 import type { UnitKind } from '../config';
+       7 import type { Team } from '../sim/battle';
+       8
+     … +181 lines (ctrl+o to expand)
+
+● Now src/view/units.ts, which handles all the poses, health bars, the
+  side-switch scene and the dance:
+
+● Write(src\view\units.ts)
+  ⎿  Wrote 443 lines to src\view\units.ts
+       1 // เครื่อง 3: ภาพหุ่นทุกตัว ท่าทาง (procedural) หลอดเลือด ฉากเปลี่ยนฝั่งและเ
+         ต้น
+       2 import * as THREE from 'three';
+       3 import { UNITS, type UnitKind } from '../config';
+       4 import type { Team } from '../sim/battle';
+       5 import { createUnitModel, teamLook, EYE_INTENSITY, type EyeLook,
+          type UnitModel } from './models';
+       6
+       7 export interface UnitState {       // SimUnit ใช้แทนได้ตรงๆ
+       8   id: number; kind: UnitKind; team: Team; x: number; y: number;
+     … +436 lines (~15 KB) (ctrl+o to expand)
+
+● Now the sandbox page src/sandbox/units.ts:
+
+● Write(src\sandbox\units.ts)
+  ⎿  Wrote 265 lines to src\sandbox\units.ts
+       1 // เครื่อง 3: หน้าทดสอบ ?sandbox=units — หุ่นทุกชนิดสองทีม กดปุ่มดูท่าทาง (ไ
+         ม่ใช้ Battle / City)
+       2 import * as THREE from 'three';
+       3 import { OrbitControls } from 'three/addons/controls/OrbitContro
+         ls.js';
+       4 import { UNIT_KINDS, type UnitKind } from '../config';
+       5 import type { Team } from '../sim/battle';
+       6 import { UnitViews, type UnitState } from '../view/units';
+       7 import { preloadUnitAssets, setUseUnitAssets, isUsingUnitAssets,
+          unitAssetStatus, getUnitAsset } from '../view/assets';
+     … +258 lines (ctrl+o to expand)
+
+● Type-check:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The types compile. Next I'll check it in a real browser: start the dev server,
+  then capture screenshots with headless Chrome through Playwright, installed
+  in the scratchpad.
+
+  Made 1 scratchpad edit +24, read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+● Primitive robots now render correctly, so I'm switching the deprecated
+  THREE.Clock to THREE.Timer and then testing the action sequence. · summary
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● The red robots fell over and the blue ones are dancing. Now the final frame,
+  where the red robots should have changed eye colour and stood up:
+
+  Read 1 file (ctrl+o to expand)
+
+● Red robots now stand with the ring symbol and everyone dances. Next I'll check
+  the manifest and scripts/check-assets.ts, starting with which @gltf-transform
+  APIs are available. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Next I'll measure the primitive robots' bounding-box proportions, so the check
+  script can warn when a model may be on the wrong axis:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The heights match the brief's table exactly. Now the manifest and check
+  script:
+
+● Write(public\models\manifest.json)
+  ⎿  Wrote 10 lines to public\models\manifest.json
+       1 {
+       2   "units": {
+       3     "puncher": { "file": null, "height": 1.25, "rotateY": 0, "yO
+         ffset": 0, "tint": "Paint" },
+       4     "shield":  { "file": null, "height": 1.35, "rotateY": 0, "yO
+         ffset": 0, "tint": "Paint" },
+       5     "gunner":  { "file": null, "height": 1.85, "rotateY": 0, "yO
+         ffset": 0, "tint": "Paint" },
+       6     "drone":   { "file": null, "height": 0.6,  "rotateY": 0, "yO
+         ffset": 0, "tint": "Paint" },
+     … +4 lines (ctrl+o to expand)
+
+● Write(scripts\check-assets.ts)
+  ⎿  Wrote 272 lines to scripts\check-assets.ts
+       1 // เครื่อง 3: npm run assets:check — ตรวจโมเดลหุ่นใน public/models/
+         ตาม manifest.json (รันใน Node ไม่ต้องเปิดเบราว์เซอร์)
+       2 // ✘ error = exit code 1 ห้าม commit · ⚠ warn = ควรแก้ · ℹ info =
+         แจ้งให้รู้
+       3 import { existsSync, readFileSync, readdirSync, statSync } from
+         'node:fs';
+       4 import { dirname, join, relative, resolve, sep } from 'node:path
+         ';
+       5 import { fileURLToPath } from 'node:url';
+       6 import { NodeIO, getBounds, type Document, type Node as GNode }
+     … +267 lines (~12 KB) (ctrl+o to expand)
+● meshoptimizer isn't in machine 4's package.json, so I'm making its import
+  dynamic and dropping @gltf-transform/functions from my local scaffold to match
+  the spec. · summary
+
+● Update(scripts\check-assets.ts)
+  ⎿  Added 2 lines, removed 1 line
+      202    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+      203    try {
+      204      // ไฟล์ที่บีบอัด meshopt ต้องใช้ตัวถอดรหัส (ถ้าติดตั้งไว้)
+      205 -    const { MeshoptDecoder } = await import('meshoptimizer'); 
+      205 +    const modName = 'meshoptimizer'; // ไม่บังคับติดตั้ง จึง import ด้
+          +วยชื่อในตัวแปร                                                   
+      206 +    const { MeshoptDecoder } = (await import(modName)) as { Me
+          +shoptDecoder: { ready: Promise<void> } };                     
+      207      await MeshoptDecoder.ready;
+      208      io.registerDependencies({ 'meshopt.decoder': MeshoptDecode
+           r });
+      209    } catch { /* ไม่มี meshoptimizer: ไฟล์ meshopt จะอ่านไม่ได้และขึ้น ✘
+            */ }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The check script passes on an empty manifest, and I'm next generating
+  test-only glTF files that imitate Tripo output (a single-mesh puncher, a
+  multi-part giant, and a Z-up drone) to exercise stage B. · summary
+
+  Made 1 scratchpad edit +70, ran 1 shell command (ctrl+o to expand)
+
+● All checks behave as intended, with the missing file failing and exiting with
+  code 1 while the other cases give warnings or info. I'm testing the loading
+  pipeline in the browser next. · summary
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● The pipeline checks out across five unit types, including the Z-up drone that
+  assets:check flags. I'm testing the no-manifest case, broken JSON, and 25
+  units next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The no-manifest and broken-JSON cases both fall back to primitives without
+  errors (the 404 is the browser's favicon request). I'll rerun the 25-unit
+  comparison with a corrected test script:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● glTF models render at 4.46 ms of CPU submit time versus 6.28 ms for primitives
+  at 25 robots, though the GPU figures mean little under swiftshader. I'm
+  writing the Tripo exporter section of docs/ASSETS.md next. · summary
+
+● Write(docs\ASSETS.md)
+  ⎿  Wrote 86 lines to docs\ASSETS.md
+       1 # คู่มือส่งออกโมเดลหุ่นจาก Tripo
+       2
+       3 สำหรับคนที่สร้างโมเดลหุ่นใน Tripo แล้วส่งเข้าเกม **SAVE THE REAL WORLD**
+       4 เกมเล่นได้ครบแม้ยังไม่มีโมเดล (ใช้หุ่นรูปทรงพื้นฐานแทน) โมเดลจริงจะถูกใช้แทนอัตโ
+         นมัติเมื่อไฟล์ผ่านการตรวจ
+       5
+       6 ## หุ่นที่ต้องการ (5 ชนิด)
+       7
+       8 | ไฟล์ | หุ่น | หน้าตาโดยย่อ | ความสูงในเกม |
+       9 |---|---|---|---:|
+     … +77 lines (ctrl+o to expand)
+
+● Before committing, I'll verify the eye colours numerically after the
+  celebration:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The values now follow the spec, with red #ff3b30 at 1.6, dimmed to 0.25 on
+  death, and blue #6fe3ff with the ring symbol once they're up. Next I'm
+  removing the test files, restoring the real manifest, and running the build.
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Stop Task
+  ⎿  cd "c:/Users/phana/OneDrive/Documents/GitHub/save-the-real-world" &&
+     npx vite --port 5173 --strictPort · stopped
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The commit contains only the 8 files machine 3 owns. The brief says to push
+  work branches often, so I'm pushing m3/units:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I've done stages A and B in full, plus the stage C check script. The work is
+  committed and pushed to m3/units (commit 7f9d799). I didn't open a PR into
+  main, because main doesn't have machine 4's project scaffold yet (no
+  package.json, config.ts or main.ts), so CI and npm run build would fail there.
+
+  What I tested (in headless Chrome via the sandbox page, and with npm run
+  build, which passes):
+  - Stage A: all 5 primitive robot kinds render for both teams and are easy to
+    tell apart by silhouette. They have visor-bar eyes and the ring/triangle
+    team symbols. Walking, attacking, getting hit, being knocked into the air,
+    falling over, health bars and the dance all work.
+  - Side-switch scene: I checked the actual values, not just the screenshots.
+    Red eyes are #ff3b30, dim to 0.25 when the robot falls, then turn blue
+    #6fe3ff. The symbol becomes a ring, and the robots stand up and dance.
+  - Stage B, glTF loading: I made test model files myself (not real Tripo
+    output) and confirmed:
+    - a single-mesh model still walks, falls and dances, and gets an eye bar
+      added automatically
+    - a model with separate arms swings them
+    - a missing file logs a warning and falls back to the primitive robot
+    - no manifest, or a broken one, still runs with no errors
+    - card thumbnails use the real model when there is one
+
+    I deleted the test files afterwards; they weren't committed.
+  - npm run assets:check: each check fires correctly: missing file (✘, exit
+    code 1), wrong axis (⚠), file not in the manifest (⚠), no eye or separate
+    parts (ℹ).
+  - 25 robots: rendering with models wasn't slower than with primitives (4.5 vs
+    6.3 ms). That's from a software renderer, though, so the "no more than 3 ms
+    slower" criterion still needs checking on a real laptop.
+
+  Where I deviated from the brief:
+  - Manifest: every entry currently has "file": null. If it pointed at the .glb
+    files now, assets:check would fail with ✘ while the files don't exist yet.
+    When a model arrives, you only change file.
+  - Drone falling over: a dead drone drops to the ground and tilts against its
+    rim instead of doing a full roll. A full roll would leave the disc standing
+    on edge, which looks wrong.
+  - startCelebration(false) (losing): survivors dance and the fallen stay down.
+    The brief only defines the true case.
+
+  Before merging:
+  - Machine 4 needs to add the assets:check script and the @gltf-transform/core
+    and @gltf-transform/extensions devDependencies to package.json. I put this
+    request in the commit message.
+  - For testing, I created a local scaffold (package.json, tsconfig, a stand-in
+    config.ts and main.ts). These files belong to machines 1 and 4, so they're
+    excluded via .git/info/exclude and weren't committed. Delete them when you
+    pull machine 4's real main, otherwise they'll conflict.
+  - Next step (stage C): once you get files from Tripo, drop them in
+    public/models/units/ and follow docs/ASSETS.md. That file also has the full
+    export rules for whoever exports from Tripo.

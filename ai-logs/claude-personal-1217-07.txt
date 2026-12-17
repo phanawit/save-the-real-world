@@ -1,0 +1,391 @@
+﻿# AI Logs: Save The (real)World
+
+- **โปรเจกต์:** Save The (real)World (Strategy / Battle Simulator)
+- **AI ที่ใช้ในแชตนี้:** Claude Opus 5.5 (Anthropic)
+- **ช่วงเวลา:** 16 ธ.ค. 2026 22:57 ถึง 17 ธ.ค. 2026 10:54 (เวลาไทย, UTC+07:00)
+- **งานที่ใช้ AI ช่วย:** วางแนวทาง UI และโลโก้ และเขียน prompt สำหรับนำไปสร้างภาพหน้า UI ใน Gemini
+
+**หมายเหตุ**
+
+- ข้อความของผู้ใช้และคำตอบของ AI คัดมาตามต้นฉบับ รวมคำที่พิมพ์ผิด
+- เวลาที่แสดงคือเวลาที่ผู้ใช้ส่งข้อความ
+- ไม่ได้รวมข้อความระบบและคำสั่งภายในของเครื่องมือ
+- บันทึกนี้มีเฉพาะแชตกับ Claude ไม่มีแชตหรือภาพจาก Gemini
+
+## สารบัญ
+
+| # | เวลา | เรื่อง |
+|---|---|---|
+| 1 | 16 ธ.ค. 22:57 | ขอ UI เกมและสเปกโลโก้ |
+| 2 | 16 ธ.ค. 23:03 | ขอ prompt ทำภาพ UI ใน Gemini |
+| 3 | 16 ธ.ค. 23:07 | ลดหน้าเมนูเหลือ 3 ปุ่ม |
+| 4 | 16 ธ.ค. 23:10 | ปุ่มเริ่มกลางจอ สไตล์เด็ก |
+| 5 | 16 ธ.ค. 23:12 | โทนแดง ทรงมน แนวสงคราม |
+| 6 | 17 ธ.ค. 00:35 | เลิกใช้ตัวการ์ตูน |
+| 7 | 17 ธ.ค. 00:37 | เปลี่ยนเป็นหุ่นยนต์ AI สู้กัน |
+| 8 | 17 ธ.ค. 10:54 | ขอ export AI logs |
+
+---
+
+## 1. ขอ UI เกมและสเปกโลโก้
+
+### ผู้ใช้ (16 ธ.ค. 2026 22:57)
+
+*(เรียกใช้คำสั่ง `/superpowers:brainstorming`)*
+
+~~~text
+แล้วจะให้ช่วยทําหน้าui เกม ขอไฟล์ทําลงgithub  แต่ไม่ต้องทําลงน่ะขอเป็นfoder แยกที่สามารภimport ลงgithub ได้ เกมเป็นแนว Strategy / Battle SimulatorAutt
+
+Design an original video game logo. The exact text, with this exact capitalization and punctuation, is:
+Line 1: Save The
+Line 2: (real)World
+
+"(real)" is all lowercase, inside round parentheses, and touches "World" with no space between them.
+
+Lettering: "Save The" and "World" are heavy, angular military sci-fi letters that look cut from worn steel plate, off-white metal. "(real)" is clean, smooth, glowing electric blue, as if it was inserted into the title afterward as a warning. It is the most eye-catching part of the logo.
+
+Key idea: the two parentheses are thick curved blue shields, like two halves of one circle, protecting the word "real". "(real)" is perfectly intact. The last letters "ld" of "World" are breaking into sharp triangular red shards drifting to the right, but stay fully readable.
+
+Colors: off-white steel, electric blue #35B6FF, warning red #FF5046, on a plain near-black background #0B0F14.
+
+Mood: dark, serious, hopeful. Flat front view, centered, both lines aligned left, tight line spacing, generous empty margin, sharp edges. No extra words, no characters, no globe, no flags, no real brands, no watermark.
+~~~
+
+### Claude
+
+จะทำหน้า UI ให้เกม **Save The (real)World** แนว Strategy / Battle Simulator พร้อมโลโก้ตามสเปก รวมไว้ในโฟลเดอร์แยกที่คุณเอาขึ้น GitHub เองได้ ผมจะไม่ push ให้ครับ
+
+**ที่ผมตีความไว้**
+- **โลโก้:** วาดใหม่เป็น SVG และ PNG สองบรรทัดชิดซ้ายตรงกัน แล้ววางทั้งก้อนไว้กลางภาพ จะมีแบบพื้น #0B0F14 ตามสเปก และแบบพื้นโปร่งใสไว้วางบนหน้าเกม
+- **UI:** ใช้ชุดสีเดียวกับโลโก้ คือขาวเหล็กเป็นสีหลัก ฟ้าเป็นฝ่ายเรา/สิ่งที่ปกป้อง และแดงเป็นศัตรู/อันตราย
+- **หน้าจอ:** เมนูหลัก, เลือกด่าน, จัดทัพ, หน้าจอระหว่างรบ, สรุปผลแพ้ชนะ และตั้งค่า
+- **"Autt":** ผมอ่านว่า "Auto" คือจัดทัพแล้วยูนิตสู้กันเอง
+
+ตรงไหนไม่ตรง แก้ได้เลยครับ
+
+I think คุณมีเกมอยู่แล้วหรือกำลังจะเริ่มทำ และอยากได้ UI ที่เอาไปต่อกับเกมจริง ไม่ใช่แค่ภาพตัวอย่าง
+
+**คำถามเดียวที่เปลี่ยนงานมากที่สุด: เกมนี้ทำด้วยอะไรครับ?**
+- **เว็บ (HTML/CSS/JS):** เปิดในเบราว์เซอร์แล้วกดดูได้ทันที และเปิดเป็นเว็บผ่าน GitHub Pages ได้ แต่ถ้าเกมอยู่ในเอนจินอื่น ต้องทำ UI ใหม่ในนั้น
+- **Roblox:** ได้ UI เป็นสคริปต์ Luau ที่ใช้ใน Studio ได้ แต่ต้องอัปโหลดรูปโลโก้เข้า Roblox ก่อน และดูผลได้เฉพาะใน Studio
+- **Unity / Godot:** ได้ไฟล์ UI ของเอนจินนั้น แต่ต้องเปิดผ่านเอนจินถึงจะเห็นผล
+
+ถ้ายังไม่ได้เริ่มทำเกม ผมแนะนำ **เว็บ** เพราะลองกดและแก้ได้เร็วที่สุดครับ
+
+---
+
+## 2. ขอ prompt ทำภาพ UI ใน Gemini
+
+### ผู้ใช้ (16 ธ.ค. 2026 23:03)
+
+~~~text
+ขอpromt ที่เอาไว้ลงgemini โดยเป็นหน้าui จะทําภาพ
+~~~
+
+### Claude
+
+ส่ง **Prompt 1** ก่อน พร้อมแนบภาพโลโก้ถ้ามี แล้วส่งที่เหลือทีละอันใน**แชตเดิม** ภาพจะได้ออกมาเป็นชุดเดียวกันครับ
+
+**1. สไตล์หลัก + เมนูหลัก**
+```text
+You are designing the UI for an original strategy / auto-battle simulator game called "Save The (real)World". Use this visual style for every image in this chat:
+
+STYLE: Flat, front-view game UI screenshot, 16:9 landscape, high resolution. Dark military sci-fi command interface. Panels look cut from worn steel plate, with sharp angled corners, thin borders and subtle scratches. Near-black background #0B0F14. Off-white steel for text and frames. Electric blue #35B6FF only for the player's side, selected items and main buttons. Warning red #FF5046 only for enemies and danger. Mood: dark, serious, hopeful.
+LAYOUT: Clean grid, generous spacing, clear hierarchy, large readable buttons. Bold angular sans-serif text.
+RULES: Show only the text I put in quotes, spelled exactly. No real brands, flags, watermark, device frame or hands.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: Logo at the upper left. Below it, a left-aligned vertical menu: "PLAY", "ARMY", "MISSIONS", "SETTINGS", "EXIT". "PLAY" is the largest and glows blue. The right side shows a ruined city at night under a huge, curved, translucent blue energy shield, with red light on the horizon outside it. Keep the area behind the menu dark and simple.
+```
+
+**2. เลือกด่าน**
+```text
+Same style as before. SCREEN 2, MISSION SELECT. Title at the top left: "MISSIONS". The left two thirds show a tactical top-down city map with 6 mission nodes joined by thin lines: 2 completed nodes in off-white, 1 selected node glowing blue, 3 locked nodes in dark grey with lock icons. Enemy zones are tinted red. The right third is a steel details panel with the heading "LAST BRIDGE", a small preview image of a broken bridge, "DIFFICULTY" with 3 of 5 bars filled, "REWARD" with two item icons, and a large blue button "DEPLOY". Back arrow icon at the top right.
+```
+
+**3. จัดทัพ**
+```text
+Same style as before. SCREEN 3, ARMY SETUP before an automatic battle. Title at the top left: "ARMY". Center: a top-down battlefield grid, with blue player tiles on the left half and red enemy tiles on the right half. 6 player units stand on blue tiles and 6 enemy silhouettes stand on red tiles. One empty blue tile is highlighted as a unit is dragged onto it. Bottom: a row of 7 unit cards, each with a portrait, a role icon and a cost number, no names. Right: a panel for the selected unit with a large portrait, the heading "GUARDIAN", and three stat bars labelled "HP", "ATK", "SPD". Top center: "COST 18/20". Bottom right: a large blue button "START BATTLE".
+```
+
+**4. ระหว่างรบ**
+```text
+Same style as before. SCREEN 4, BATTLE HUD during an automatic battle. The battlefield fills the screen: a high-angle view of a ruined city street, blue-lit player units on the left fighting red-lit enemy units on the right, with a small health bar above each unit. Keep the HUD thin and at the edges so the fight stays visible. Top: a blue team health bar on the left, a red enemy health bar on the right, and the timer "01:24" between them. Bottom left: 5 small unit portraits with health bars, one greyed out as defeated. Bottom center: 3 round commander skill icons, one ready and glowing blue, two on cooldown. Bottom right: a pause icon and speed buttons "x1", "x2", "x4", with "x2" selected in blue.
+```
+
+**5. สรุปผล**
+```text
+Same style as before. SCREEN 5, BATTLE RESULT. The battlefield is blurred and darkened behind one wide, centered steel panel. Large blue glowing heading: "VICTORY". Below it, 3 star icons with 2 lit. Middle row, three stats: "TIME 02:48", "UNITS LOST 1", "DAMAGE 12,450". Below them, "REWARDS" with 3 item icons. Bottom buttons: "RETRY" in plain steel and "CONTINUE" in glowing blue. Soft dawn light breaks through the smoke behind the panel.
+```
+
+**6. ตั้งค่า**
+```text
+Same style as before. SCREEN 6, SETTINGS. Title at the top left: "SETTINGS". Left column, vertical tabs: "AUDIO", "GRAPHICS", "CONTROLS", "LANGUAGE", with "AUDIO" selected in blue. Right: a large steel panel with three sliders, "MASTER", "MUSIC" and "EFFECTS", each filled in blue to a different level, and one toggle "MUTE" switched off. Bottom right buttons: "RESET" in plain steel and "APPLY" in blue. Dark, plain background with no scenery.
+```
+
+**คำสั่งเสริม**
+- **หน้าแพ้** (ส่งต่อจาก Prompt 5): `Make the defeat version of this screen. Same layout. Change "VICTORY" to "DEFEAT" in red, no stars lit, remove the rewards row, and use a cold dark background with no dawn light.`
+- **ตัวหนังสือเพี้ยน:** `Keep everything the same. Only fix the text so it reads exactly "START BATTLE".`
+- **เปลี่ยนเป็นมือถือแนวตั้ง:** แก้ `16:9 landscape` เป็น `9:16 portrait` ใน Prompt 1 แล้วเปลี่ยนตำแหน่งซ้าย/ขวาในแต่ละหน้าเป็นบน/ล่าง
+
+ชื่อด่าน "LAST BRIDGE" ยูนิต "GUARDIAN" และตัวเลขต่าง ๆ ผมสมมติขึ้น เปลี่ยนเป็นของเกมคุณได้เลย พอได้ภาพที่ชอบแล้ว ส่งกลับมาพร้อมบอกว่าเกมทำด้วยอะไร ผมจะใช้เป็นแบบทำไฟล์ UI สำหรับลง GitHub ต่อให้ครับ
+
+---
+
+## 3. ลดหน้าเมนูเหลือ 3 ปุ่ม
+
+### ผู้ใช้ (16 ธ.ค. 2026 23:07)
+
+~~~text
+หน้าเมนูขอเหลือแค่ปุ่มplay มีตั้งค่า ปุ่มปิดเสียง แค่นี้
+~~~
+
+### Claude
+
+ใช้อันนี้แทน Prompt 1 ได้เลยครับ ผมเอาฉากหลังไว้ตรงกลางและให้ปุ่ม PLAY เด่นที่สุด ส่วนตั้งค่ากับปิดเสียงเป็นไอคอนเล็กที่มุมขวาบน
+
+```text
+You are designing the UI for an original strategy / auto-battle simulator game called "Save The (real)World". Use this visual style for every image in this chat:
+
+STYLE: Flat, front-view game UI screenshot, 16:9 landscape, high resolution. Dark military sci-fi command interface. Panels look cut from worn steel plate, with sharp angled corners, thin borders and subtle scratches. Near-black background #0B0F14. Off-white steel for text and frames. Electric blue #35B6FF only for the player's side, selected items and main buttons. Warning red #FF5046 only for enemies and danger. Mood: dark, serious, hopeful.
+LAYOUT: Clean grid, generous spacing, clear hierarchy, large readable buttons. Bold angular sans-serif text.
+RULES: Show only the text I put in quotes, spelled exactly. No real brands, flags, watermark, device frame or hands.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: A very minimal menu with exactly three controls and nothing else.
+1. One large, wide steel button with glowing blue edges and the text "PLAY", centered in the lower third of the screen.
+2. A small square steel button with a gear icon (settings), in the top right corner, no text.
+3. A small square steel button of the same size with a speaker icon (mute), directly to the left of the gear button, no text.
+The logo is large and centered in the upper half. Background: a ruined city at night under a huge, curved, translucent blue energy shield, with red light on the horizon outside it. Keep the area behind the logo and the button dark and simple.
+Do not add any other buttons, menu items, icons, currency, player profile, version number or extra text.
+```
+
+ถ้ามีภาพเมนูเดิมที่ชอบอยู่แล้ว ส่งอันนี้ต่อในแชตเดิมเพื่อแก้เฉพาะปุ่มครับ
+
+```text
+Keep the same background, logo and style. Remove all menu items and buttons. Leave exactly three controls: one large glowing blue "PLAY" button centered in the lower third, a small gear icon button in the top right corner, and a small speaker icon button directly to its left. No other text or icons.
+```
+
+ภาพปุ่มตอนปิดเสียงแล้ว ใช้ไว้สลับในเกม:
+
+```text
+Keep everything exactly the same. Only change the speaker icon to a muted speaker with a diagonal slash through it, in dimmed grey steel.
+```
+
+---
+
+## 4. ปุ่มเริ่มกลางจอ สไตล์เด็ก
+
+### ผู้ใช้ (16 ธ.ค. 2026 23:10)
+
+~~~text
+ขอเปลี่ยนเป็นปุ่มเริ่มตรงกลาง ขอแบบดูเด็กเล่นหน้าuinเข้าถึงง่ายหน้าเล่น
+~~~
+
+### Claude
+
+ได้ครับ ผมเปลี่ยนสไตล์เป็นการ์ตูนสดใส ปุ่มใหญ่ ตัวหนังสือน้อย และวางปุ่มเริ่มไว้กลางจอ ทำไว้ให้ทั้งหน้าเมนูและหน้าเล่น ให้เปิด**แชตใหม่**ใน Gemini เพื่อไม่ให้ติดสไตล์มืดแบบเดิม แล้วส่งตามลำดับครับ
+
+**1. หน้าเมนู**
+```text
+You are designing the UI for an original, kid-friendly strategy / auto-battle game called "Save The (real)World". Use this visual style for every image in this chat:
+
+STYLE: Flat, front-view game UI screenshot, 16:9 landscape, high resolution. Bright, cheerful 3D cartoon look with soft lighting. Chunky, rounded buttons with thick outlines and a soft shadow, like toys you want to press. Sky blue #35B6FF for the player's side and main buttons, coral red #FF5046 for the enemy side, warm yellow for stars and highlights, white for text. Mood: fun, brave, hopeful.
+LAYOUT: Very simple, for children about 7 and up. Few elements, very large buttons, lots of empty space, clear icons instead of words.
+RULES: Show only the text I put in quotes, spelled exactly, in a thick rounded font. All characters are original designs. No blood, no scary or realistic weapons, no real brands, flags, watermark, device frame or hands.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: Exactly three controls and nothing else.
+1. One huge, rounded blue button with a white play triangle and the text "START", in the exact center of the screen. It is the biggest and brightest element.
+2. A round button with a gear icon (settings), in the top right corner, no text.
+3. A round button of the same size with a speaker icon (sound), directly to the left of the gear, no text.
+The logo is centered above the START button. Background: a colorful cartoon city on a sunny day under a big, shiny, see-through blue shield dome. A few cute robot defenders wave from the bottom left and bottom right corners, not touching the button. Small red storm clouds stay far away outside the dome.
+Do not add any other buttons, currency, player profile, version number or extra text.
+```
+
+**2. หน้าเล่น**
+```text
+Same style as before. SCREEN 2, GAMEPLAY during an automatic battle. It must be understandable at a glance without reading.
+The battlefield fills the screen: a bright cartoon city park seen from a high angle. 4 cute blue robot defenders on the left face 4 silly red blob monsters on the right, with colorful stars and puffs of smoke where they clash. Each character has a short, thick health bar above it.
+Top center: one wide bar showing who is winning, blue filling from the left and red from the right, with a blue shield icon at the left end and a red monster icon at the right end.
+Bottom center: exactly 3 very large round skill buttons with simple icons: a shield, a heart and a lightning bolt. The shield button glows yellow to show it is ready to press.
+Top right corner: a round pause button, with a round speaker button of the same size directly to its left.
+No text or numbers anywhere, and no other buttons.
+```
+
+- **อยากได้ปุ่มภาษาไทย:** เปลี่ยน `"START"` เป็น `"เริ่ม"` ถ้าสระหรือวรรณยุกต์เพี้ยน ให้สั่งว่า `Remove the text on the button and keep only the play triangle.` แล้วค่อยใส่ข้อความทีหลังในเกม
+- **โลโก้:** แบบเหล็กสีเข้มที่ออกแบบไว้อาจดูขรึมไปสำหรับสไตล์นี้ ถ้าอยากให้เข้ากัน ส่งอันนี้ต่อได้ครับ: `Restyle only the logo: same text and layout, but with chunky, rounded cartoon letters, "(real)" still glowing blue inside its two shields, and "ld" breaking into small red pieces while staying readable.`
+
+---
+
+## 5. โทนแดง ทรงมน แนวสงคราม
+
+### ผู้ใช้ (16 ธ.ค. 2026 23:12)
+
+~~~text
+ขอแบบแดงๆมนๆ แบบสงครามแต่เข้าถึงเด็ก
+~~~
+
+### Claude
+
+ได้ครับ แบบนี้ใช้แดงเป็นสีหลัก ทรงมนทั้งหมด บรรยากาศสนามรบแนวของเล่น มีรถถัง บังเกอร์ และกระสอบทราย แต่ไม่มีเลือดหรือความน่ากลัว เปิด**แชตใหม่**แล้วส่งตามลำดับครับ
+
+**1. หน้าเมนู**
+```text
+You are designing the UI for an original, kid-friendly war strategy / auto-battle game called "Save The (real)World". Use this visual style for every image in this chat:
+
+STYLE: Flat, front-view game UI screenshot, 16:9 landscape, high resolution. A toy-like cartoon battlefield in polished 3D. Every shape is rounded and chunky: round tanks, puffy smoke, soft sandbags, pill-shaped buttons with thick outlines. Nothing has sharp edges.
+COLORS: Red is the main color: warm red #FF5046 for main buttons, deep brick red for panels, orange and dusty pink for the sky. Cream white for text and outlines. Bright blue #35B6FF only for the player's team and shields. Dark purple only for the enemy team. Yellow for stars and highlights.
+MOOD: Exciting, brave and adventurous, like a toy army defending its city. Never scary.
+LAYOUT: Very simple, for children about 7 and up. Few elements, very large buttons, clear icons instead of words.
+RULES: Show only the text I put in quotes, spelled exactly, in a thick rounded font. All characters and vehicles are original designs. No blood, injuries, dead characters, realistic guns, real armies, real brands, flags, watermark, device frame or hands.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: Exactly three controls and nothing else.
+1. One huge, pill-shaped, glossy red button with a thick cream outline, a cream play triangle and the text "START", in the exact center of the screen. It is the biggest and brightest element.
+2. A round brick-red button with a cream gear icon (settings), in the top right corner, no text.
+3. A round button of the same size and color with a cream speaker icon (sound), directly to the left of the gear, no text.
+The logo is centered above the START button. Background: a cartoon battlefield at sunset with a red-orange sky, rounded hills, sandbags and puffy smoke clouds. A city stands safe in the distance under a shiny blue shield dome. One cute round blue tank is at the bottom left and two small robot soldiers in round helmets are at the bottom right, not touching the button. Keep the area behind the logo and button darker and simple so both stand out.
+Do not add any other buttons, currency, player profile, version number or extra text.
+```
+
+**2. หน้าเล่น**
+```text
+Same style as before. SCREEN 2, GAMEPLAY during an automatic battle. It must be understandable at a glance without reading.
+The battlefield fills the screen, seen from a high angle: reddish-orange ground, rounded rocks, sandbags and small bunkers. On the left, the blue team: 3 cute robot soldiers in round helmets and 1 round tank. On the right, the dark purple team: 3 grumpy round robots and 1 round tank. They fire glowing round energy balls, with yellow stars and puffy smoke where they hit. Each unit has a short, thick health bar above it.
+Top center: one wide bar showing who is winning, blue filling from the left and purple from the right, with a blue shield icon at the left end and a purple robot icon at the right end.
+Bottom center: exactly 3 very large round red buttons with thick cream outlines and simple cream icons: a shield, a wrench and a lightning bolt. The shield button glows yellow to show it is ready to press.
+Top right corner: a round pause button, with a round speaker button of the same size directly to its left.
+No text or numbers anywhere, and no other buttons.
+```
+
+ผมเปลี่ยนฝ่ายศัตรูเป็น**สีม่วงเข้ม** เพราะตอนนี้ปุ่มและฉากเป็นสีแดงแล้ว ถ้าศัตรูแดงด้วย เด็กจะแยกไม่ออกว่าใครเป็นใคร
+
+**ปรับเพิ่มได้ด้วยคำสั่งสั้น ๆ**
+- **แดงกว่านี้:** `Make the overall scene more red. Keep the layout, the blue team and the purple team the same.`
+- **ดูเป็นสงครามขึ้น:** `Add more battlefield details: trenches, round bunkers, searchlights and toy planes in the sky. Keep it cute and not scary.`
+- **น่ารักขึ้น:** `Make the characters rounder and cuter, with bigger eyes and shorter bodies.`
+
+---
+
+## 6. เลิกใช้ตัวการ์ตูน
+
+### ผู้ใช้ (17 ธ.ค. 2026 00:35)
+
+~~~text
+เอางี้ไม่ต้องเป็นตัวกาตูนแล้วเอาแบบปกติไปเลย
+~~~
+
+### Claude
+
+ได้ครับ แบบนี้ตัดการ์ตูนออกทั้งหมด เป็นเกมสงครามภาพสมจริงโทนแดง แต่ยังเก็บปุ่มเริ่มกลางจอ ปุ่มขอบมน และหน้าจอที่ใช้ง่ายไว้ เปิด**แชตใหม่**แล้วส่งตามลำดับครับ
+
+**1. หน้าเมนู**
+```text
+You are designing the UI for an original war strategy / auto-battle game called "Save The (real)World". Use this visual style for every image in this chat:
+
+STYLE: Front-view game UI screenshot, 16:9 landscape, high resolution. Realistic, cinematic near-future military look, like a modern big-budget strategy game. Realistic proportions, materials and lighting: worn steel, concrete, dust, smoke. No cartoon, toy-like, chibi or anime look.
+UI SHAPES: Clean, modern panels and buttons in dark steel with softly rounded corners and thin borders.
+COLORS: Near-black #0B0F14 and dark steel as the base. Deep red light in the sky and smoke. Red #FF5046 for the main menu button and for enemies. Electric blue #35B6FF only for the player's team and shields. Off-white for text and icons.
+MOOD: Serious, tense, hopeful.
+LAYOUT: Very simple and easy to understand. Few elements, large buttons, clear icons, lots of empty space.
+RULES: Show only the text I put in quotes, spelled exactly, in a bold, clean sans-serif font. All units and vehicles are original designs. No blood, gore or dead bodies. No real armies, real brands, flags, watermark, device frame or hands.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: Exactly three controls and nothing else.
+1. One large, wide red button with softly rounded corners, a subtle glow and the off-white text "START", in the exact center of the screen. It is the brightest element.
+2. A small dark steel button with an off-white gear icon (settings), in the top right corner, no text.
+3. A dark steel button of the same size with an off-white speaker icon (sound), directly to the left of the gear, no text.
+The logo is centered above the START button. Background: a wide view of a battlefield at dusk under a deep red sky, with drifting smoke and the dark silhouettes of two tanks and a few armored soldiers at the bottom edges. In the distance, a city stands under a huge translucent blue energy shield. Keep the area behind the logo and button dark and simple.
+Do not add any other buttons, currency, player profile, version number or extra text.
+```
+
+**2. หน้าเล่น**
+```text
+Same style as before. SCREEN 2, GAMEPLAY during an automatic battle. It must be understandable at a glance.
+The battlefield fills the screen, seen from a high angle: a damaged city street with concrete barriers, smoke and red evening light. On the left, the player's force: 6 armored soldiers and 1 tank with small blue lights. On the right, the enemy force: 6 armored soldiers and 1 tank with small red lights. Tracer fire and dust between them. A thin health bar floats above each unit, blue for the player and red for the enemy.
+Top center: one wide bar showing who is winning, blue filling from the left and red from the right.
+Bottom center: exactly 3 large dark steel skill buttons with softly rounded corners and off-white icons: a shield, a wrench and a lightning bolt. The shield button has a glowing blue border to show it is ready. The other two are dimmed.
+Top right corner: a pause button, with a speaker button of the same size directly to its left.
+No text or numbers anywhere, and no other buttons.
+```
+
+ผมเปลี่ยนศัตรูกลับเป็น**สีแดง** และให้ปุ่มในหน้าเล่นเป็นสีเหล็กเข้มแทน จะได้ไม่สับสนกับฝ่ายศัตรู สไตล์นี้เข้ากับโลโก้เหล็กที่คุณออกแบบไว้ตอนแรกด้วย ใช้โลโก้เดิมได้เลยครับ
+
+**ถ้าภาพยังไม่ตรงใจ**
+- **ยังดูการ์ตูนอยู่:** `Make it more realistic: real-world proportions, detailed materials and cinematic lighting. Keep the layout the same.`
+- **มืดเกินไป:** `Brighten the scene slightly and increase the contrast of the buttons. Keep everything else the same.`
+
+---
+
+## 7. เปลี่ยนเป็นหุ่นยนต์ AI สู้กัน
+
+### ผู้ใช้ (17 ธ.ค. 2026 00:37)
+
+~~~text
+ปรับเป็นหุ่นยนai สู้กัน
+~~~
+
+### Claude
+
+ได้ครับ ผมเปลี่ยนทหารเป็น**หุ่นยนต์ AI สองฝ่าย** ที่รูปร่างต่างกัน จะได้แยกออกแม้ไม่ดูสี ส่วนปุ่มและการจัดวางเหมือนเดิม เปิด**แชตใหม่**แล้วส่งตามลำดับครับ
+
+**1. หน้าเมนู**
+```text
+You are designing the UI for an original strategy / auto-battle game called "Save The (real)World", where AI combat robots fight each other. Use this visual style for every image in this chat:
+
+STYLE: Front-view game UI screenshot, 16:9 landscape, high resolution. Realistic, cinematic near-future military sci-fi, like a modern big-budget strategy game. Realistic materials and lighting: worn steel, scratched armor, exposed joints, cables, dust, smoke. No cartoon, toy-like, chibi or anime look.
+PLAYER ROBOTS (blue team): AI guardian robots. Humanoid, sturdy and upright, off-white steel armor with smooth, rounded plates, and one horizontal glowing blue visor. Some carry a curved blue energy shield.
+ENEMY ROBOTS (red team): rogue AI robots. Taller, thin and hunched, black angular armor with sharp edges, and one round glowing red eye.
+There are no humans anywhere. All robots are original designs and do not resemble robots from any existing film, game or brand.
+UI SHAPES: Clean, modern panels and buttons in dark steel with softly rounded corners and thin borders.
+COLORS: Near-black #0B0F14 and dark steel as the base. Deep red light in the sky and smoke. Red #FF5046 for the main menu button and the enemy team. Electric blue #35B6FF only for the player's team and shields. Off-white for text and icons.
+MOOD: Serious, tense, hopeful.
+LAYOUT: Very simple and easy to understand. Few elements, large buttons, clear icons, lots of empty space.
+RULES: Show only the text I put in quotes, spelled exactly, in a bold, clean sans-serif font. No real brands, flags, watermark or device frame.
+
+If a logo image is attached, use it exactly as it is, without redrawing it.
+
+SCREEN 1, MAIN MENU: Exactly three controls and nothing else.
+1. One large, wide red button with softly rounded corners, a subtle glow and the off-white text "START", in the exact center of the screen. It is the brightest element.
+2. A small dark steel button with an off-white gear icon (settings), in the top right corner, no text.
+3. A dark steel button of the same size with an off-white speaker icon (sound), directly to the left of the gear, no text.
+The logo is centered above the START button. Background: one blue-team robot stands large on the far left and one red-team robot stands large on the far right, facing each other across the screen. Between them, a smoky battlefield under a deep red sky, with a distant city under a huge translucent blue energy shield. The robots must not overlap the logo or the button. Keep the center dark and simple.
+Do not add any other buttons, currency, player profile, version number or extra text.
+```
+
+**2. หน้าเล่น**
+```text
+Same style and same robot designs as before. SCREEN 2, GAMEPLAY during an automatic battle between two AI robot armies. It must be understandable at a glance.
+The battlefield fills the screen, seen from a high angle: a damaged city street with concrete barriers, smoke and red evening light. On the left, the blue team: 5 guardian robots, 1 large heavy robot holding a curved blue energy shield, and 1 small flying drone. On the right, the red team: 5 rogue robots, 1 large heavy robot and 1 small flying drone. Blue and red energy shots cross between them, with sparks and broken metal parts where they hit. A thin health bar floats above each robot, blue for the player and red for the enemy.
+Top center: one wide bar showing who is winning, blue filling from the left and red from the right, with a blue visor icon at the left end and a round red eye icon at the right end.
+Bottom center: exactly 3 large dark steel skill buttons with softly rounded corners and off-white icons: a shield, a wrench and a lightning bolt. The shield button has a glowing blue border to show it is ready. The other two are dimmed.
+Top right corner: a pause button, with a speaker button of the same size directly to its left.
+No text or numbers anywhere, and no other buttons.
+```
+
+**3. ภาพแบบหุ่นยนต์** (เผื่อใช้เป็นภาพอ้างอิงให้หุ่นหน้าตาเหมือนเดิมทุกภาพ)
+```text
+Same style and same robot designs as before. Not a UI screen this time: a character lineup on a plain dark background #0B0F14. 6 full-body robots standing in a row, evenly spaced, nothing cropped. Left half, blue team: guardian robot, heavy shield robot, flying drone. Right half, red team: rogue robot, heavy robot, flying drone. Even lighting. No text, no buttons.
+```
+
+ถ้าหุ่นเปลี่ยนหน้าตาไปในแต่ละภาพ ให้ทำภาพที่ 3 ก่อน แล้วแนบภาพนั้นไปกับ prompt ของหน้าอื่น พร้อมเพิ่มบรรทัดนี้: `Use the exact robot designs from the attached image.`
+
+---
+
+## 8. ขอ export AI logs
+
+### ผู้ใช้ (17 ธ.ค. 2026 10:54)
+
+~~~text
+export ai logs มาเป็นไฟล์.md
+~~~
+
+### Claude
+
+สร้างไฟล์นี้ (`AI_LOGS.txt`)

@@ -1,0 +1,84 @@
+บันทึกการสนทนา (AI log) - การเชื่อม Blender MCP และวางแผนสร้างเมืองสงคราม low-poly
+ช่วงเวลา: 16 ธ.ค. 2026 08:07 ถึง 17 ธ.ค. 2026 11:22 (เวลาไทย)
+หมายเหตุ: นี่คือบันทึกแบบสรุปตามลำดับเหตุการณ์ ไม่ใช่ข้อความต้นฉบับทุกตัวอักษร
+==========================================================================
+
+[16 ธ.ค. 08:07] ผู้ใช้: ตอนนี้ได้เชื่อม MCP กับ Blender ไว้หรือเปล่า
+- AI: ค้นหาเครื่องมือ Blender ในเซสชัน ไม่พบ มีแต่ Roblox Studio, เบราว์เซอร์ในแอป, computer use
+- ผล: ยังไม่ได้เชื่อม เสนอทางเลือก (ติดตั้ง Blender MCP, ใช้ computer use, หรือเขียนสคริปต์ bpy)
+
+[08:09] ผู้ใช้: ช่วยค้นหา Blender connector แล้วเชื่อม MCP ให้หน่อย
+- AI: ค้นใน connector registry ไม่พบ Blender connector (พบแต่ SketchUp, Three.js viewer ฯลฯ)
+- ผล: แจ้งว่าต้องติดตั้ง Blender MCP บนเครื่องผู้ใช้เอง
+
+[08:12] ผู้ใช้: ขอวิธีติดตั้งทั้งหมด
+- AI: ดึงข้อมูลจาก GitHub ของโปรเจกต์ blender-mcp สรุปขั้นตอน:
+  1) ติดตั้ง uv  2) ติดตั้ง addon.py ใน Blender  3) ใส่ config ใน Claude Desktop (Windows ใช้ cmd /c uvx ...)  4) Start MCP Server ใน Blender
+- AI ตั้งข้อสังเกต: ชื่อแพ็กเกจ/รีโปในหน้านั้นไม่ตรงกัน และไม่แนะนำตัวติดตั้ง curl | sh จากโดเมนบุคคลที่สาม
+
+[22:07] ผู้ใช้: ขอให้รัน irm https://www.mcp-for-blender.com/install.ps1 | iex ใน PowerShell
+- AI: ปฏิเสธการรันสคริปต์จากแหล่งที่ยังไม่ได้ยืนยัน (นโยบายความปลอดภัย) เสนออ่านเนื้อหาสคริปต์หรือติดตั้งแบบแมนนวล
+
+[22:09] ผู้ใช้: (ส่งภาพ) ผู้ใช้รันสคริปต์เองแล้ว ตัวติดตั้งถามว่าจะตั้งค่า client ไหน (Claude Desktop, Codex, VS Code, OpenCode)
+- AI: แนะนำเลือก 1 (เฉพาะ Claude Desktop) แล้วให้รีสตาร์ท Claude Desktop, เปิด Blender แล้ว Start MCP Server
+
+[22:10 - 22:17] ผู้ใช้ถามว่าเชื่อมแล้วหรือยัง / เช็คยังไง
+- AI: ค้นเครื่องมือ Blender และรีเฟรช MCP ยังไม่พบ (แชตเริ่มก่อนติดตั้ง) ให้ตรวจ Settings > Developer, uv, addon, และเปิดแชตใหม่
+
+[22:19] ผู้ใช้: (ส่งภาพ) Blender สถานะ Failed, Server disconnected (ติดตั้งแบบ Extension, คำสั่ง uv run blender-mcp)
+- AI: ให้กด View logs และเช็ค uv
+
+[22:24] ผู้ใช้: ส่งไฟล์ log
+- ข้อผิดพลาด: pywin32==311 ไม่มี wheel สำหรับ CPython 3.15 (cp315) uv เลือก Python 3.15 ทำให้ติดตั้งไม่ได้
+- AI: แนะนำ uv python install 3.13 และ setx UV_PYTHON 3.13 แล้วรีสตาร์ท Claude Desktop
+
+[22:26 - 22:33] ยัง Failed / ผู้ใช้ลบ Extension Blender ทิ้ง
+- AI: แนะนำ config แมนนวลใน claude_desktop_config.json:
+  "blender": { "command": "cmd", "args": ["/c","uvx","--python","3.13","blender-mcp"] }
+
+[22:39 - 22:43] ผู้ใช้ขอให้ช่วยแก้ไฟล์ config
+- AI: เข้าถึงไฟล์ตรงๆ ไม่ได้ (โฟลเดอร์ข้อมูลของ Claude ถูกป้องกัน และไม่มีโฟลเดอร์ที่เชื่อมไว้)
+- ผู้ใช้ส่งเนื้อหาไฟล์ (มี Roblox_Studio อยู่แล้ว) AI ชี้ตำแหน่งที่ต้องเพิ่มบล็อก "blender" ใน mcpServers (บรรทัด 2-10) พร้อมจุลภาค
+
+[22:45] ผู้ใช้: (ส่งภาพ) สถานะ blender: Starting
+- AI: อธิบายว่ากำลังเริ่มทำงาน (ครั้งแรกต้องดาวน์โหลด)
+
+[22:46] ผู้ใช้: ตอนนี้เชื่อมแล้วหรือยัง
+- AI: เรียก get_addon_status และ get_scene_info ผลลัพธ์:
+  - Blender 5.2.3 LTS, addon เวอร์ชัน 2.9 (up to date, protocol 22)
+  - Scene: Cube, Light, Camera (ยังไม่บันทึกไฟล์)
+  - ไลบรารี/ตัวสร้าง 3D/รูป/วิดีโอ ปิดอยู่ทั้งหมด, telemetry ปิด
+- ผล: เชื่อมสำเร็จ
+
+[22:51] ผู้ใช้: อยากสร้างเมืองที่เกิดสงครามใน Blender มีสกิลบน GitHub ไหม
+- AI: ค้นเว็บ พบ EL4CTEO/blender-skills (28 สกิล, ต้อง Blender 5.2 LTS+), RobLe3/cc-blender-skill (30 สกิล), TerminalSkills/skills (blender-scripting) พร้อมเตือนเรื่องความเสี่ยงของสกิลจากภายนอก (Snyk: prompt injection ใน 36% ของสกิลที่ทดสอบ)
+- AI ถามสไตล์ / การใช้งาน / มุมมอง
+
+[23:07] ผู้ใช้: (ส่งภาพเกม "SAVE THE REAL WORLD" 3 ภาพ) สไตล์กลางๆ เน้นบรรยากาศ, ใช้เป็นฉากในเกม, มุมมองตามภาพ, อยากได้ทั้งเมือง
+- AI: แนะนำ EL4CTEO/blender-skills (หลัก) + vladmdgolam/agent-skills blender-mcp (ช่วยเรื่องส่งออก GLB) และวางแผน: ตึกโมดูล, ผังเมืองรอบลานกลาง, ความเสียหายแบบกลางๆ, ส่งออก GLB
+
+[23:14] ผู้ใช้: เกมรันบนเว็บ ไม่จำกัดโพลิกอน แต่ไม่ให้ค้าง / ถามว่าต้องโหลดสกิลไหม
+- AI: ไม่จำเป็นต้องโหลดสกิลก่อน เริ่มได้เลย ขอยืนยันก่อนล้างฉากเริ่มต้น
+
+[23:17] ผู้ใช้: อยากย้ายไปทำใน Claude Code
+- AI: ตรวจเอกสาร Claude Code แล้วแนะนำ 2 ทาง
+  1) แท็บ Code ใน Claude Desktop
+  2) CLI: winget install Anthropic.ClaudeCode แล้วรัน claude
+  เพิ่ม Blender MCP ใน Claude Code:
+  claude mcp add --transport stdio --scope user blender -- cmd /c uvx --python 3.13 blender-mcp
+  ตรวจด้วย claude mcp list หรือ /mcp  (ควรให้ MCP client ต่อ Blender ทีละตัว)
+
+[23:23] ผู้ใช้: ขอเป็น SKILL.md เพื่อส่งให้ Claude Code
+- AI: สร้างและส่งไฟล์ SKILL.md (war-city-lowpoly): สไตล์เกม, บรรยากาศสงครามแบบกลางๆ, ขั้นตอนทำงาน, กฎประสิทธิภาพ, ขั้นตอนส่งออก GLB, วิธีแก้ปัญหา MCP
+
+[17 ธ.ค. 11:21] ผู้ใช้: ขอ export เป็นไฟล์ .txt
+- AI: ส่งสำเนา SKILL.md เป็นไฟล์ .txt
+
+[11:22] ผู้ใช้: "หมายถึง AI logs"
+- AI: ส่งไฟล์บันทึกนี้
+
+==========================================================================
+สรุปสถานะปัจจุบัน
+- Blender MCP: เชื่อมแล้วใน Claude Desktop (config แมนนวล, บังคับ Python 3.13)
+- ยังไม่ได้เริ่มสร้างฉากเมืองใน Blender (ฉากยังเป็น Cube/Light/Camera ตั้งต้น และยังไม่ได้บันทึกไฟล์)
+- ขั้นต่อไป: ย้ายไป Claude Code (ถ้าต้องการ) แล้วสั่งสร้างเมืองตามสกิล war-city-lowpoly หรือสั่งต่อในแชตนี้ว่า "เริ่มเลย"
