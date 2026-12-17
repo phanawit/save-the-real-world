@@ -134,6 +134,7 @@ export class Game {
   }
 
   goTitle(): void {
+    this.sfx.playTitleMusic();
     this.phase = 'title';
     this.levelIdx = 0;
     this.placed = [];
@@ -159,6 +160,7 @@ export class Game {
   private startIntro(): void {
     this.sfx.unlock();
     this.sfx.start();
+    this.sfx.stopTitleMusic();
     this.phase = 'intro';
     this.resetScene();
     this.units.sync([]);

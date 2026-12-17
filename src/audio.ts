@@ -1,4 +1,7 @@
-/** เสียงด้วย Web Audio · ไฟล์ใน public/sfx: กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) โดรนบิน (drone.wav) ระเบิดโดรน (bomb.wav) · ที่เหลือสร้างเอง */
+/** เสียงด้วย Web Audio · ไฟล์ใน public/sfx: เพลงหน้าแรก (title-music.mp3) กด START (start.wav) พิมพ์คำสั่ง AI (typing.mp3) ยิง (laser.wav) ยักษ์ทุบ (smash.wav) โดรนบิน (drone.wav) ระเบิดโดรน (bomb.wav) · ที่เหลือสร้างเอง */
+/** ความดังเพลงหน้าแรก (0..1) */
+const MUSIC_VOL = 0.55;
+
 export class Sfx {
   muted = false;
   private ctx: AudioContext | null = null;
@@ -12,6 +15,10 @@ export class Sfx {
   private bombBuf: AudioBuffer | null = null;
   private hum: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private typingStop: (() => void) | null = null;
+  /** เพลงหน้าแรก (public/sfx/title-music.mp3) */
+  private music: HTMLAudioElement | null = null;
+  private wantMusic = false;
+  private musicFade = 0;
 
   constructor() {
     // โหลดไฟล์เสียงตั้งแต่เปิดหน้า (ถอดรหัสด้วย OfflineAudioContext ไม่ต้องรอผู้เล่นกด) ให้เสียงปุ่ม START พร้อมตั้งแต่คลิกแรก
@@ -61,6 +68,46 @@ export class Sfx {
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.master) this.master.gain.value = m ? 0 : 0.5;
+    if (this.music) this.music.muted = m;
+  }
+
+  /**
+   * เพลงหน้าแรก เล่นวน · เบราว์เซอร์ไม่ให้เล่นเสียงก่อนผู้เล่นแตะหน้าเว็บ
+   * ถ้าเล่นทันทีไม่ได้ จะเริ่มเองตอนคลิก/กดปุ่มครั้งแรก
+   */
+  playTitleMusic(): void {
+    this.wantMusic = true;
+    if (!this.music) {
+      this.music = new Audio(import.meta.env.BASE_URL + 'sfx/title-music.mp3');
+      this.music.loop = true;
+      this.music.preload = 'auto';
+    }
+    const a = this.music;
+    clearInterval(this.musicFade);
+    a.volume = MUSIC_VOL;
+    a.muted = this.muted;
+    a.play().catch(() => {
+      const retry = (): void => {
+        window.removeEventListener('pointerdown', retry, true);
+        window.removeEventListener('keydown', retry, true);
+        if (this.wantMusic) void a.play().catch(() => {});
+      };
+      window.addEventListener('pointerdown', retry, true);
+      window.addEventListener('keydown', retry, true);
+    });
+  }
+
+  /** ค่อยๆ เบาเพลงหน้าแรกจนเงียบแล้วหยุด */
+  stopTitleMusic(ms = 1500): void {
+    this.wantMusic = false;
+    const a = this.music;
+    if (!a || a.paused) return;
+    clearInterval(this.musicFade);
+    const step = 50, dec = (a.volume / ms) * step;
+    this.musicFade = window.setInterval(() => {
+      a.volume = Math.max(0, a.volume - dec);
+      if (a.volume <= 0.001) { clearInterval(this.musicFade); a.pause(); a.currentTime = 0; }
+    }, step);
   }
 
   /** คืน true ถ้าเล่นได้ (พ้นช่วงห่างขั้นต่ำแล้ว) */
