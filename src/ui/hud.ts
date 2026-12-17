@@ -11,6 +11,12 @@ const STAT_MAX = 5;
 
 export interface HudHandlers {
   onStart(): void;
+  /** เลือกด่านตรงๆ จากหน้าแรก (0 = ด่าน 1) */
+  onLevel(index: number): void;
+  /** ดูคลิปเปิดตัวบอส */
+  onBoss(): void;
+  /** กลับหน้าแรก */
+  onHome(): void;
   onCard(index: number): void;
   onFight(): void;
   onClear(): void;
@@ -66,6 +72,7 @@ export class Hud {
   private endingBtn: HTMLButtonElement;
   private endingTimer = 0;
   private loadingEl: HTMLElement;
+  private homeBtn: HTMLButtonElement;
   private cine: HTMLElement;
   private cineSkip: HTMLElement;
   private flashEl: HTMLElement;
@@ -163,6 +170,20 @@ export class Hud {
     startImg.draggable = false;
     startBtn.addEventListener('click', () => h.onStart());
 
+    // เลือกด่านตรงๆ (ไว้โชว์กรรมการ)
+    const levels = el('div', 'levels', this.titleEl);
+    el('span', 'lvlabel', levels, S.selectLevel);
+    [0, 1, 2].forEach((i) => {
+      const b = el('button', 'lvbtn', levels, S.level(i + 1));
+      b.addEventListener('click', () => h.onLevel(i));
+    });
+    const boss = el('button', 'lvbtn boss', levels, S.bossClip);
+    boss.addEventListener('click', () => h.onBoss());
+
+    // ปุ่มกลับหน้าแรก (ระหว่างเล่น)
+    this.homeBtn = el('button', 'home hidden', this.root, S.home);
+    this.homeBtn.addEventListener('click', () => h.onHome());
+
     // ผล
     this.resultText = el('div', 'resulttext hidden', this.root);
 
@@ -238,6 +259,8 @@ export class Hud {
     void this.finishEl.offsetWidth;
     this.finishEl.classList.add('slam');
   }
+
+  showHome(on: boolean): void { this.homeBtn.classList.toggle('hidden', !on); }
 
   showLoading(on: boolean): void { this.loadingEl.classList.toggle('hidden', !on); }
   setMuted(m: boolean): void {

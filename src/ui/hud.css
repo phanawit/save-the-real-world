@@ -294,3 +294,22 @@
   padding: 3px 12px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 6px; font-size: 14px; letter-spacing: 0.08em;
   box-shadow: 0 3px 0 rgba(255, 255, 255, 0.35);
 }
+
+/* ---------- เลือกด่าน (หน้าแรก) และปุ่มกลับหน้าแรก ---------- */
+#hud .titlescreen .levels {
+  display: flex; align-items: center; gap: 10px; margin-top: -5vh; padding: 8px 14px; border-radius: 14px;
+  background: rgba(8, 12, 22, 0.65); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+#hud .titlescreen .lvlabel { font-size: 14px; font-weight: 700; opacity: 0.8; margin-right: 4px; white-space: nowrap; }
+#hud .titlescreen .lvbtn {
+  padding: 7px 16px; border-radius: 10px; border: 2px solid #4a4f58; background: #23272e; color: #fff;
+  font-size: 16px; font-weight: 800; white-space: nowrap; transition: transform 0.12s, border-color 0.12s;
+}
+#hud .titlescreen .lvbtn:hover { transform: translateY(-2px); border-color: #ffd23f; }
+#hud .titlescreen .lvbtn.boss { border-color: #8f1c10; background: #3a0d0a; }
+#hud .titlescreen .lvbtn.boss:hover { border-color: #ff5a4f; }
+#hud .home {
+  position: absolute; z-index: 5; top: 10px; right: 130px; padding: 6px 14px; border-radius: 10px; border: 0;
+  background: rgba(8, 12, 22, 0.8); color: #fff; font-size: 16px; font-weight: 700;
+}
+#hud .home:hover { background: rgba(30, 40, 60, 0.9); }

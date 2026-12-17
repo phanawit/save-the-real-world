@@ -88,6 +88,9 @@ export class Game {
 
     this.hud = new Hud(document.body, {
       onStart: () => this.startIntro(),
+      onLevel: (i) => this.jumpToLevel(i),
+      onBoss: () => { this.sfx.unlock(); this.sfx.stopTitleMusic(); this.hud.showTitle(false); this.levelIdx = LEVELS.length - 1; this.playBossReveal(); },
+      onHome: () => this.goTitle(),
       onCard: (i) => this.pickCard(i),
       onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
       onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.refreshPlace(); } },
@@ -194,6 +197,15 @@ export class Game {
     if (this.baseFov && c.fov !== this.baseFov) { c.fov = this.baseFov; c.updateProjectionMatrix(); }
     this.cam.cinematic = false;
     this.cam.syncFromCamera();
+  }
+
+  /** เลือกด่านจากหน้าแรก: ข้ามคัตซีนเปิดเมือง เข้าด่านนั้นเลย */
+  private jumpToLevel(i: number): void {
+    this.sfx.unlock();
+    this.sfx.start();
+    this.sfx.stopTitleMusic();
+    this.levelIdx = i;
+    this.startLevel();
   }
 
   private startGame(): void {
@@ -461,6 +473,7 @@ export class Game {
   // ======================= อัปเดตทุกเฟรม =======================
 
   update(dt: number): void {
+    this.hud.showHome(this.phase === 'place' || this.phase === 'battle' || this.phase === 'result');
     if (this.phase === 'intro' && this.intro) this.intro.update(dt, this.cam.camera);
     if (this.phase === 'battle' && this.battle) this.stepBattle(dt);
     if (this.battle) this.fx.syncProjectiles(this.battle.projectiles);
