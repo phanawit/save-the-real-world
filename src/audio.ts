@@ -99,6 +99,15 @@ export class Sfx {
   }
 
   place(): void { if (this.gate('place', 0.03)) this.tone('triangle', 520, 880, 0.08); }
+  /** ลมพัดผ่าน (พุ่ง/บินผ่านกล้อง) */
+  whoosh(): void { if (this.gate('whoosh', 0.15)) { this.noise(900, 0.45, 0.35); this.tone('sine', 240, 90, 0.4, 0.12); } }
+  /** ตูมหนักๆ ตอนท่าปิดฉากกระแทก (เบสต่ำ + เสียงแตก) */
+  impact(): void {
+    if (!this.gate('impact', 0.12)) return;
+    this.tone('sine', 120, 32, 0.9, 0.8);
+    this.noise(2400, 0.25, 0.6);
+    this.noise(500, 0.9, 0.5);
+  }
   hit(): void { if (this.gate('hit', 0.06)) { this.noise(1500, 0.08, 0.4); this.tone('square', 180, 90, 0.08, 0.25); } }
   shoot(): void {
     if (!this.gate('shoot', 0.08)) return;

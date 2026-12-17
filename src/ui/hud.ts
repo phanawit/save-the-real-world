@@ -62,6 +62,10 @@ export class Hud {
   private endingBtn: HTMLButtonElement;
   private endingTimer = 0;
   private loadingEl: HTMLElement;
+  private cine: HTMLElement;
+  private cineSkip: HTMLElement;
+  private flashEl: HTMLElement;
+  private finishEl: HTMLElement;
 
   constructor(parent: HTMLElement, h: HudHandlers) {
     this.root.id = 'hud';
@@ -151,6 +155,16 @@ export class Hud {
     this.endingBtn = el('button', '', this.endingEl, S.playAgain);
 
     this.loadingEl = el('div', 'loading hidden', this.root, S.loading);
+
+    // คัตซีน: แถบดำบนล่าง ปุ่มข้าม แสงวาบเต็มจอ ตัวหนังสือ FINISH
+    this.cine = el('div', 'cine', this.root);
+    el('div', 'bar top', this.cine);
+    const bottom = el('div', 'bar bottom', this.cine);
+    this.cineSkip = el('div', 'skip hidden', bottom);
+    el('span', 'keycap', this.cineSkip, S.skipKey);
+    el('span', '', this.cineSkip, S.skip);
+    this.flashEl = el('div', 'screenflash', this.root);
+    this.finishEl = el('div', 'finish hidden', this.root);
     this.setMuted(false);
   }
 
@@ -178,6 +192,33 @@ export class Hud {
     const x = Math.min(window.innerWidth - w - 4, mx + 14);
     const y = Math.max(4, my - h - 10);
     this.stats.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+
+  /** แถบดำแบบหนัง (และป้ายกด SPACE ข้าม) */
+  showCinematic(on: boolean, skipHint = false): void {
+    this.cine.classList.toggle('on', on);
+    this.cineSkip.classList.toggle('hidden', !(on && skipHint));
+  }
+
+  /** จอวาบ (สี, มิลลิวินาที) */
+  flashScreen(color = '#ffffff', ms = 220, strength = 0.9): void {
+    const f = this.flashEl;
+    f.style.transition = 'none';
+    f.style.background = color;
+    f.style.opacity = String(strength);
+    void f.offsetWidth;
+    f.style.transition = `opacity ${ms}ms ease-out`;
+    f.style.opacity = '0';
+  }
+
+  /** ตัวหนังสือกระแทกกลางจอ */
+  showFinish(text: string | null): void {
+    this.finishEl.classList.toggle('hidden', !text);
+    if (!text) return;
+    this.finishEl.textContent = text;
+    this.finishEl.classList.remove('slam');
+    void this.finishEl.offsetWidth;
+    this.finishEl.classList.add('slam');
   }
 
   showLoading(on: boolean): void { this.loadingEl.classList.toggle('hidden', !on); }

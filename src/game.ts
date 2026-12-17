@@ -9,6 +9,9 @@ import type { Sfx } from './audio';
 import { Hud } from './ui/hud';
 import { createUnitModel, type UnitModel } from './view/models';
 import { S } from './strings';
+import { INTRO_SHOTS, ShotPlayer } from './view/cinematic';
+import { Finisher } from './view/finisher';
+import type { SimUnit } from './sim/battle';
 
 /** ตารางสำหรับโชว์ระยะโจมตี: ช่องขนาดเดียวกับช่องวาง ต่อลงไปถึงฝั่งศัตรูจนสุดลาน */
 const RANGE_ROWS_AHEAD = Math.floor((PLACE_ZONE.minZ + SIM.arenaHalfLength) / CELL_D);
@@ -18,7 +21,7 @@ const RANGE_GRID = {
   minZ: PLACE_ZONE.minZ - RANGE_ROWS_AHEAD * CELL_D,
 };
 
-export type Phase = 'title' | 'cutscene' | 'place' | 'battle' | 'result' | 'ending';
+export type Phase = 'title' | 'intro' | 'cutscene' | 'place' | 'battle' | 'finisher' | 'result' | 'ending';
 
 export interface PlacedUnit { id: number; kind: UnitKind; x: number; z: number }
 
@@ -61,6 +64,12 @@ export class Game {
   private rangeKey = '';
   /** ตัวอย่างหุ่นแบบจางๆ ใต้เมาส์ก่อนวางจริง (สร้างครั้งเดียวต่อชนิด) */
   private ghosts = new Map<UnitKind, UnitModel>();
+  /** คัตซีนเปิดเมือง (หลังกด START) */
+  intro: ShotPlayer | null = null;
+  /** ฉากปิดท้ายที่กำลังเล่น / ที่รอเล่นเมื่อการต่อสู้จบ */
+  finisher: Finisher | null = null;
+  private pendingFinish: { killer: SimUnit; victim: SimUnit } | null = null;
+  private baseFov = 0;
 
   private scene: THREE.Scene;
   private dom: HTMLElement;
@@ -75,7 +84,7 @@ export class Game {
     this.fx = d.fx; this.units = d.units; this.sfx = d.sfx;
 
     this.hud = new Hud(document.body, {
-      onStart: () => this.startGame(),
+      onStart: () => this.startIntro(),
       onCard: (i) => this.pickCard(i),
       onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
       onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.refreshPlace(); } },
@@ -113,6 +122,8 @@ export class Game {
   // ======================= เปลี่ยนหน้า =======================
 
   private resetScene(): void {
+    if (this.finisher) { this.finisher = null; this.endCinematicCamera(); this.hud.showCinematic(false); this.hud.showFinish(null); }
+    this.pendingFinish = null;
     this.sfx.setDroneHum(0);
     this.fx.clear();
     this.units.clear();
@@ -144,9 +155,43 @@ export class Game {
     this.hud.showTitle(true);
   }
 
-  private startGame(): void {
+  /** กด START: คัตซีนสำรวจเมืองที่ถูกทำลาย วนจนกว่าจะกด SPACE */
+  private startIntro(): void {
     this.sfx.unlock();
     this.sfx.start();
+    this.phase = 'intro';
+    this.resetScene();
+    this.units.sync([]);
+    this.city.setMood('title');
+    this.city.showZone(false);
+    this.hud.showTitle(false); this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
+    this.cam.orbit = false;
+    this.cam.setEnabled(false);
+    this.cam.cinematic = true;
+    this.baseFov = this.cam.camera.fov;
+    this.hud.showCinematic(true, true);
+    this.hud.flashScreen('#000000', 700, 1);
+    this.intro = new ShotPlayer(INTRO_SHOTS, true, () => this.hud.flashScreen('#000000', 600, 1));
+  }
+
+  /** จบคัตซีนเปิด (SPACE) แล้วเข้าด่านแรก */
+  private skipIntro(): void {
+    if (this.phase !== 'intro') return;
+    this.intro = null;
+    this.endCinematicCamera();
+    this.hud.showCinematic(false);
+    this.startGame();
+  }
+
+  /** คืนกล้องให้ผู้เล่น: มุมกล้องเดิม และตัวควบคุมรับตำแหน่งปัจจุบันต่อ */
+  private endCinematicCamera(): void {
+    const c = this.cam.camera;
+    if (this.baseFov && c.fov !== this.baseFov) { c.fov = this.baseFov; c.updateProjectionMatrix(); }
+    this.cam.cinematic = false;
+    this.cam.syncFromCamera();
+  }
+
+  private startGame(): void {
     this.levelIdx = 0;
     this.startLevel();
   }
@@ -226,26 +271,55 @@ export class Game {
 
   private finishBattle(outcome: Outcome): void {
     this.sfx.setDroneHum(0);
-    const b = this.battle!;
     this.phase = 'result';
+    if (outcome === 'blue' && this.pendingFinish) {
+      this.playFinisher(this.pendingFinish.killer, this.pendingFinish.victim);
+      this.pendingFinish = null;
+      return;
+    }
     if (outcome === 'blue') {
-      this.sfx.win();
-      this.units.startCelebration(true);
-      let cx = 0, cz = 0;
-      for (const u of b.units) { cx += u.x; cz += u.z; }
-      const n = Math.max(1, b.units.length);
-      this.cam.focusOn(cx / n, cz / n);
-      const last = this.levelIdx >= LEVELS.length - 1;
-      this.hud.showResult('blue', 4500, () => {
-        if (last) this.goEnding();
-        else { this.levelIdx++; this.startLevel(); }
-      });
+      this.celebrateWin();
     } else if (outcome === 'red') {
       this.sfx.lose();
       this.hud.showResult('red', 2000, () => this.goPlace(true));
     } else {
       this.hud.showResult('draw', 2000, () => this.startBattle());
     }
+  }
+
+  /** ฉากปิดท้าย แล้วค่อยฉลองชนะ */
+  private playFinisher(killer: SimUnit, victim: SimUnit): void {
+    this.phase = 'finisher';
+    if (this.battle) this.battle.projectiles = [];   // กระสุนที่ค้างกลางอากาศไม่ต้องโชว์
+    this.cam.setEnabled(false);
+    this.cam.cinematic = true;
+    this.baseFov = this.cam.camera.fov;
+    this.finisher = new Finisher(
+      { scene: this.scene, camera: this.cam.camera, units: this.units, fx: this.fx, hud: this.hud, sfx: this.sfx },
+      killer, victim,
+      () => {
+        this.finisher = null;
+        this.endCinematicCamera();
+        this.cam.setEnabled(true);
+        this.phase = 'result';
+        this.celebrateWin();
+      },
+    );
+  }
+
+  private celebrateWin(): void {
+    const b = this.battle!;
+    this.sfx.win();
+    this.units.startCelebration(true);
+    let cx = 0, cz = 0;
+    for (const u of b.units) { cx += u.x; cz += u.z; }
+    const n = Math.max(1, b.units.length);
+    this.cam.focusOn(cx / n, cz / n);
+    const last = this.levelIdx >= LEVELS.length - 1;
+    this.hud.showResult('blue', 4500, () => {
+      if (last) this.goEnding();
+      else { this.levelIdx++; this.startLevel(); }
+    });
   }
 
   goEnding(): void {
@@ -290,6 +364,7 @@ export class Game {
 
   /** ปุ่ม 1–5 เลือกการ์ด ใช้ e.code (ตำแหน่งปุ่ม) จึงใช้ได้ทั้งแป้นไทยและอังกฤษ รวมถึงปุ่มตัวเลขด้านขวา */
   private onKey(e: KeyboardEvent): void {
+    if (e.code === 'Space' && this.phase === 'intro') { e.preventDefault(); this.skipIntro(); return; }
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if (m) this.pickCard(UNIT_KINDS.indexOf(CARD_ORDER[Number(m[1]) - 1]));   // เลขบนการ์ดไล่ตามแถบคลาส
@@ -365,14 +440,22 @@ export class Game {
   // ======================= อัปเดตทุกเฟรม =======================
 
   update(dt: number): void {
+    if (this.phase === 'intro' && this.intro) this.intro.update(dt, this.cam.camera);
     if (this.phase === 'battle' && this.battle) this.stepBattle(dt);
     if (this.battle) this.fx.syncProjectiles(this.battle.projectiles);
+
+    // ฉากปิดท้าย: สคริปต์ขยับหุ่น/กล้องก่อน แล้วโลกเดินตามความเร็วสโลว์โมชัน
+    let worldDt = dt;
+    if (this.phase === 'finisher' && this.finisher) {
+      this.finisher.update(dt);
+      worldDt = dt * (this.finisher?.timeScale ?? 1);
+    }
 
     this.updateRing();
     this.cam.update(dt);
     this.city.update(dt);
-    this.fx.update(dt);
-    this.units.update(dt, this.cam.camera);
+    this.fx.update(worldDt);
+    this.units.update(worldDt, this.cam.camera);
   }
 
   private stepBattle(dt: number): void {
@@ -381,7 +464,22 @@ export class Game {
     while (this.acc >= SIM.dt && !b.outcome) {
       this.acc -= SIM.dt;
       b.step();
-      for (const ev of b.takeEvents()) {
+      const events = b.takeEvents();
+      // ศัตรูตัวสุดท้ายตายด้วยมือหุ่นเรา = ฉากปิดท้ายของหุ่นตัวนั้น (ยังไม่ให้ล้ม รอฉาก)
+      if (b.outcome === 'blue' && !this.pendingFinish) {
+        for (let i = events.length - 1; i >= 0; i--) {
+          const ev = events[i];
+          if (ev.type !== 'die') continue;
+          const victim = b.getUnit(ev.id), killer = b.getUnit(ev.by);
+          if (!victim || victim.team !== 1) continue;
+          if (killer && killer.team === 0 && killer.alive) {
+            this.pendingFinish = { killer, victim };
+            this.units.holdDeath(victim.id, true);
+          }
+          break;
+        }
+      }
+      for (const ev of events) {
         switch (ev.type) {
           case 'attack':
             {
@@ -391,7 +489,7 @@ export class Game {
             }
             break;
           case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
-          case 'die': this.units.onDie(ev.id); break;
+          case 'die': if (this.pendingFinish?.victim.id !== ev.id) this.units.onDie(ev.id); break;
           case 'explode': this.fx.explosion(ev.x, ev.z, ev.r); this.sfx.explode(); break;
           case 'smash': this.fx.smash(ev.x, ev.z, ev.r); this.sfx.smash(); break;
         }

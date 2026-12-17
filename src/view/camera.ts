@@ -28,6 +28,8 @@ function angleDelta(a: number, b: number): number {
 export class CameraController {
   readonly camera: THREE.PerspectiveCamera;
   orbit = false;
+  /** คัตซีนคุมกล้องเอง: update() ไม่แตะกล้องเลย */
+  cinematic = false;
   orbitRadius = 30;
   orbitHeight = 13;
   orbitLook = new THREE.Vector3(0, 0, 0);
@@ -98,6 +100,7 @@ export class CameraController {
   }
 
   update(dt: number): void {
+    if (this.cinematic) return;
     if (this.orbit) {
       this.focusing = false;
       this.orbitAngle += CAMERA.orbitSpeed * dt;
@@ -156,6 +159,14 @@ export class CameraController {
     }
 
     this.apply();
+  }
+
+  /** จบคัตซีน: รับตำแหน่ง/มุมกล้องปัจจุบันมาเป็นของตัวควบคุม จะได้เลื่อนต่อจากตรงนั้นไม่กระตุก */
+  syncFromCamera(): void {
+    const d = this.camera.getWorldDirection(this.tmp);
+    this.pos.copy(this.camera.position);
+    this.yaw = Math.atan2(-d.x, -d.z);
+    this.pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
   }
 
   /** ทิศที่กล้องมอง (เวกเตอร์หน่วย) */

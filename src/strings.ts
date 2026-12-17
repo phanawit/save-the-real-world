@@ -28,6 +28,9 @@ export const S = {
   soundOff: '🔇 Muted',
   fight: 'Fight!',
   statHp: 'HP',
+  skipKey: 'SPACE',
+  skip: 'Skip',
+  finish: 'FINISH!',
   statAtk: 'ATK',
   clearAll: 'Clear all',
 

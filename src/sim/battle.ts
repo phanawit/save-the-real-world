@@ -17,7 +17,8 @@ export type SimEvent =
   | { type: 'hit'; id: number; x: number; y: number; z: number; cause: HitCause }
   | { type: 'explode'; x: number; z: number; r: number }
   | { type: 'smash'; x: number; z: number; r: number }
-  | { type: 'die'; id: number };
+  /** by = id ของหุ่นที่ตีครั้งสุดท้ายจนตาย */
+  | { type: 'die'; id: number; by: number };
 
 export function makeRng(seed: number): () => number {
   let a = seed >>> 0;
@@ -190,7 +191,7 @@ export class Battle {
     switch (u.kind) {
       case 'puncher':
       case 'shield':
-        this.damage(t, u.stats.damage, u.x, u.z, u.stats.knockback, 'punch');
+        this.damage(t, u.stats.damage, u.x, u.z, u.stats.knockback, 'punch', u);
         break;
       case 'gunner':
         this.fire(u, t);
@@ -208,7 +209,7 @@ export class Battle {
         const cx = u.x + ((t.x - u.x) / d) * reachC;
         const cz = u.z + ((t.z - u.z) / d) * reachC;
         this.events.push({ type: 'smash', x: cx, z: cz, r: u.stats.splash });
-        this.splash(u.team, cx, cz, u.stats.splash, u.stats.damage, u.stats.knockback, 'smash', false);
+        this.splash(u, cx, cz, u.stats.splash, u.stats.damage, u.stats.knockback, 'smash', false);
         break;
       }
     }
@@ -229,7 +230,7 @@ export class Battle {
         s.y -= SIM.bombFallSpeed * dt;
         if (s.y <= 0) {
           this.events.push({ type: 'explode', x: s.x, z: s.z, r: s.owner.stats.splash });
-          this.splash(s.team, s.x, s.z, s.owner.stats.splash, s.damage, s.owner.stats.knockback, 'bomb', true);
+          this.splash(s.owner, s.x, s.z, s.owner.stats.splash, s.damage, s.owner.stats.knockback, 'bomb', true);
           continue;
         }
         keep.push(s);
@@ -242,7 +243,7 @@ export class Battle {
       const dist = Math.hypot(dx, dy, dz);
       const move = SIM.bulletSpeed * dt;
       if (dist <= Math.max(move, BULLET_HIT_DIST)) {
-        if (t && t.alive) this.damage(t, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'bullet');
+        if (t && t.alive) this.damage(t, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'bullet', s.owner);
         continue;
       }
       s.x += (dx / dist) * move; s.y += (dy / dist) * move; s.z += (dz / dist) * move;
@@ -250,7 +251,7 @@ export class Battle {
       if (s.y < BULLET_LOW_Y) {
         const blocker = this.shieldNear(s);
         if (blocker) {
-          this.damage(blocker, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'block');
+          this.damage(blocker, s.damage, s.owner.x, s.owner.z, s.owner.stats.knockback, 'block', s.owner);
           continue;
         }
       }
@@ -268,21 +269,21 @@ export class Battle {
     return null;
   }
 
-  private splash(team: Team, cx: number, cz: number, r: number, dmg: number, knock: number, cause: HitCause, groundOnly: boolean): void {
+  private splash(by: SimUnit, cx: number, cz: number, r: number, dmg: number, knock: number, cause: HitCause, groundOnly: boolean): void {
     for (const u of this.units) {
-      if (!u.alive || u.team === team) continue;             // ไม่โดนพวกเดียวกัน
+      if (!u.alive || u.team === by.team) continue;             // ไม่โดนพวกเดียวกัน
       if (groundOnly && u.stats.flying) continue;
       if (!groundOnly && u.stats.flying) continue;            // ยักษ์ทุบโดรนไม่ถึง
       const d = Math.hypot(u.x - cx, u.z - cz);
       if (d > r + u.stats.radius) continue;
       const falloff = 1 - 0.4 * Math.min(1, d / (r + u.stats.radius));
-      this.damage(u, dmg * falloff, cx, cz, knock * falloff, cause);
+      this.damage(u, dmg * falloff, cx, cz, knock * falloff, cause, by);
     }
   }
 
   // ---------------------------------------------------------------- damage + physics
 
-  private damage(t: SimUnit, dmg: number, fromX: number, fromZ: number, knock: number, cause: HitCause): void {
+  private damage(t: SimUnit, dmg: number, fromX: number, fromZ: number, knock: number, cause: HitCause, by: SimUnit): void {
     if (!t.alive) return;
     t.hp -= dmg;
     t.everHit = true;
@@ -307,7 +308,7 @@ export class Battle {
       t.hp = 0;
       t.alive = false;
       t.moving = false;
-      this.events.push({ type: 'die', id: t.id });
+      this.events.push({ type: 'die', id: t.id, by: by.id });
     }
   }
 

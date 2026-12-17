@@ -84,6 +84,11 @@ export class UnitViews {
   private views = new Map<number, View>();
   private time = 0;
   private celebrating = false;
+  /** ฉากปิดท้าย: id ที่ห้ามล้มเองจนกว่าจะสั่ง killNow · การหมุนเพิ่มของแต่ละตัว */
+  private held = new Set<number>();
+  private spins = new Map<number, THREE.Quaternion>();
+  /** ซ่อนหลอดเลือดทั้งหมด (ระหว่างคัตซีน) */
+  hideBars = false;
 
   constructor(private scene: THREE.Scene, private fx: UnitFx) {}
 
@@ -102,9 +107,30 @@ export class UnitViews {
   clear(): void {
     for (const [id, v] of this.views) this.remove(id, v);
     this.celebrating = false;
+    this.held.clear();
+    this.spins.clear();
+    this.hideBars = false;
   }
 
   get count(): number { return this.views.size; }
+
+  // ---------- ใช้ในคัตซีนปิดท้าย ----------
+  holdDeath(id: number, on: boolean): void { if (on) this.held.add(id); else this.held.delete(id); }
+  /** ล้มทันที (ท่าตายจากไฟล์) */
+  killNow(id: number): void {
+    this.held.delete(id);
+    const v = this.views.get(id);
+    if (v && !v.dead) this.startDie(v);
+  }
+  /** หมุนเพิ่มจากท่าปกติ (local) · null = เลิก */
+  setSpin(id: number, q: THREE.Quaternion | null): void { if (q) this.spins.set(id, q); else this.spins.delete(id); }
+  modelOf(id: number): UnitModel | null { return this.views.get(id)?.model ?? null; }
+  /** กระดูกหัว (โมเดลที่มีโครงกระดูก) ไม่มี = null */
+  headOf(id: number): THREE.Object3D | null {
+    let head: THREE.Object3D | null = null;
+    this.views.get(id)?.model.root.traverse((o) => { if (!head && /head$/i.test(o.name) && (o as THREE.Bone).isBone) head = o; });
+    return head;
+  }
 
   /** แรงสปริงเอียงตามทิศโดนตี */
   onHit(id: number): void {
@@ -272,7 +298,7 @@ export class UnitViews {
     const m = v.model;
     const k = dt > 0 ? Math.min(1, dt * 10) : 0;
 
-    if (!s.alive && !v.dead && v.mode === 'normal') this.startDie(v);
+    if (!s.alive && !v.dead && v.mode === 'normal' && !this.held.has(s.id)) this.startDie(v);
 
     // ---- ล้ม / รอ / ลุก ----
     if (v.dead && v.fallT < FALL_TIME && v.mode !== 'rise' && v.mode !== 'dance') {
@@ -337,6 +363,8 @@ export class UnitViews {
     _qYaw.setFromAxisAngle(Y, v.yaw);
     _qFall.setFromAxisAngle(v.fallAxis, fallAngle);
     m.root.quaternion.copy(_qFall).multiply(_qYaw);
+    const spin = this.spins.get(s.id);
+    if (spin) m.root.quaternion.multiply(spin);
 
     // ---- ท่าของ body และแขน ----
     let bx = 0, by = 0, bz = 0, rx = 0, ry = 0, rz = 0;
@@ -441,7 +469,7 @@ export class UnitViews {
     }
 
     // ---- หลอดเลือด ----
-    const show = s.everHit && s.alive && !v.dead && !this.celebrating;
+    const show = s.everHit && s.alive && !v.dead && !this.celebrating && !this.hideBars;
     v.hp.group.visible = show;
     if (show) {
       const ratio = THREE.MathUtils.clamp(s.maxHp > 0 ? s.hp / s.maxHp : 0, 0, 1);

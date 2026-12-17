@@ -4,7 +4,7 @@ import type { HitCause, Projectile } from '../sim/battle';
 /** ฟิลด์ของ projectile ที่ฝั่งภาพต้องใช้ (Projectile ของ sim ใช้แทนได้ตรงๆ) */
 export type ProjectileView = Pick<Projectile, 'id' | 'kind' | 'team' | 'x' | 'y' | 'z' | 'tx' | 'ty' | 'tz'>;
 
-const POOL_SIZE = 420;
+const POOL_SIZE = 720;
 const BULLET_COLORS = [0x8ff0ff, 0xffa04d] as const;
 
 interface Particle {
@@ -42,6 +42,8 @@ interface SpawnOpts {
   rx?: number;
   ry?: number;
   rz?: number;
+  /** เรืองแสง (บวกสีซ้อนกัน) สำหรับไฟ แสงวาบ ประกาย */
+  add?: boolean;
 }
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -61,6 +63,9 @@ export class Effects {
   private geoStar = new THREE.OctahedronGeometry(1, 0);
   private geoRingFlat: THREE.RingGeometry;
   private geoRingUp = new THREE.RingGeometry(0.78, 1, 28);
+  private geoChunk = new THREE.BoxGeometry(1, 1, 1);
+  private geoShard = new THREE.TetrahedronGeometry(1, 0);
+  private geoThinRing = new THREE.RingGeometry(0.93, 1, 48);
 
   private bulletGeo = new THREE.CapsuleGeometry(0.07, 0.16, 3, 6);
   private bulletMats: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] = [
@@ -271,6 +276,101 @@ export class Effects {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // เอฟเฟกต์ฉากปิดท้าย (ใหญ่ เรืองแสง)
+
+  /** แสงวาบทรงกลมขยายเร็ว */
+  flash(x: number, y: number, z: number, color: number, size: number, life = 0.25): void {
+    this.spawn(this.geoPuff, color, x, y, z, life, size * 0.2, size, { alpha: 1, add: true });
+    this.spawn(this.geoPuff, 0xffffff, x, y, z, life * 0.6, size * 0.1, size * 0.5, { alpha: 1, add: true });
+  }
+
+  /** ประกายไฟกระจาย */
+  sparks(x: number, y: number, z: number, n: number, speed: number, color = 0xffd36b): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, e = rand(-0.3, 1.2);
+      const sp = speed * rand(0.5, 1.2);
+      this.spawn(this.geoStar, Math.random() < 0.3 ? 0xffffff : color, x, y, z, rand(0.35, 0.8), rand(0.06, 0.14), 0.02, {
+        vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.sin(e) * sp, vz: Math.sin(a) * Math.cos(e) * sp,
+        gravity: 14, drag: 1.5, spin: 20, add: true,
+      });
+    }
+  }
+
+  /** เศษชิ้นส่วน (ก้อนปูน/เหล็ก) ตกลงพื้น */
+  debris(x: number, y: number, z: number, n: number, speed: number, color = 0x8a8478, dirX = 0, dirZ = 0): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * rand(0.4, 1.1);
+      const s = rand(0.08, 0.28);
+      const shade = rand(0.75, 1.15);
+      const c = new THREE.Color(color).multiplyScalar(shade).getHex();
+      this.spawn(Math.random() < 0.5 ? this.geoChunk : this.geoShard, c, x + rand(-0.3, 0.3), y + rand(-0.2, 0.3), z + rand(-0.3, 0.3), rand(1.6, 2.6), s, s, {
+        vx: Math.cos(a) * sp + dirX * speed, vy: rand(2.5, 7), vz: Math.sin(a) * sp + dirZ * speed,
+        gravity: 18, drag: 0.4, spin: 9, fade: false, landing: true,
+      });
+    }
+  }
+
+  /** คลื่นกระแทก: วงแหวนบนพื้น หรือแนวตั้งหันตามทิศ (dirX, dirZ) */
+  shockwave(x: number, y: number, z: number, r: number, color = 0xffffff, life = 0.5, dirX?: number, dirZ?: number): void {
+    if (dirX === undefined || dirZ === undefined) {
+      this.spawn(this.geoRingFlat, color, x, y, z, life, 0.3, r, { alpha: 0.9, add: true });
+    } else {
+      this.spawn(this.geoThinRing, color, x, y, z, life, 0.2, r, { alpha: 0.95, add: true, ry: Math.atan2(dirX, dirZ) });
+    }
+  }
+
+  /** ลูกไฟซ้อนหลายชั้น */
+  fireball(x: number, y: number, z: number, size: number): void {
+    const cols = [0xfff2b0, 0xffc04a, 0xff7a2a, 0xe0401a];
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, d = rand(0, size * 0.5);
+      this.spawn(this.geoPuff, cols[i % cols.length], x + Math.cos(a) * d, y + rand(0, size * 0.4), z + Math.sin(a) * d,
+        rand(0.45, 0.9), size * 0.25, size * rand(0.6, 1.0), { vy: rand(1, 3), drag: 2, spin: 1, alpha: 0.9, add: true });
+    }
+  }
+
+  /** ควันก้อนใหญ่ลอยขึ้นช้าๆ */
+  smoke(x: number, y: number, z: number, n: number, size: number, rise = 2, life = 3): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = rand(0.5, 2.5);
+      const g = Math.floor(rand(0x38, 0x6a));
+      this.spawn(this.geoPuff, (g << 16) | (g << 8) | (g + 6), x + Math.cos(a) * rand(0, size), y + rand(0, size * 0.6), z + Math.sin(a) * rand(0, size),
+        life * rand(0.7, 1.2), size * 0.4, size * rand(1.2, 2), { vx: Math.cos(a) * sp, vy: rise * rand(0.6, 1.4), vz: Math.sin(a) * sp, drag: 1.2, spin: 0.6, alpha: 0.8 });
+    }
+  }
+
+  /** รอยแตกบนพื้น (วงมืดค้างนาน) */
+  crack(x: number, z: number, r: number): void {
+    this.spawn(this.geoRingFlat, 0x16120e, x, 0.04, z, 3.5, r * 0.9, r, { alpha: 0.75, fade: true });
+    this.spawn(this.geoRingFlat, 0x2a2018, x, 0.035, z, 3.5, r * 0.45, r * 0.55, { alpha: 0.6, fade: true });
+  }
+
+  /** ระเบิดใหญ่แบบเวอร์ๆ */
+  megaExplosion(x: number, z: number, scale: number, flashLife = 0.35): void {
+    this.flash(x, 1.5 * scale, z, 0xffe7a0, 6 * scale, flashLife);
+    this.fireball(x, 0.8 * scale, z, 3.2 * scale);
+    this.fireball(x, 2.4 * scale, z, 2.4 * scale);
+    this.shockwave(x, 0.08, z, 9 * scale, 0xffd9a0, 0.7);
+    this.shockwave(x, 0.1, z, 5 * scale, 0xffffff, 0.45);
+    this.sparks(x, 1.2, z, 40, 14 * scale);
+    this.debris(x, 0.6, z, 24, 6 * scale, 0x5a5048);
+    this.smoke(x, 1, z, 22, 1.8 * scale, 2.6, 4);
+    this.crack(x, z, 3.5 * scale);
+  }
+
+  /** ประกายดาวบนฟ้า (โดนต่อยลอยหายไป) */
+  twinkle(x: number, y: number, z: number): void {
+    this.spawn(this.geoStar, 0xffffff, x, y, z, 0.7, 0.2, 2.6, { alpha: 1, add: true, spin: 3 });
+    this.spawn(this.geoPuff, 0xbfe8ff, x, y, z, 0.5, 0.2, 3.5, { alpha: 0.8, add: true });
+  }
+
+  /** ก้อนควัน/แสงเดี่ยวไว้ทำทางยาว (เรียกทุกเฟรม) */
+  trail(x: number, y: number, z: number, color: number, size: number, life = 0.5, add = true): void {
+    this.spawn(this.geoPuff, color, x, y, z, life, size, size * 0.2, { alpha: 0.85, add });
+  }
+
   update(dt: number): void {
     for (const p of this.pool) {
       if (!p.active) continue;
@@ -291,6 +391,11 @@ export class Effects {
       m.position.x += p.vx * dt;
       m.position.y += p.vy * dt;
       m.position.z += p.vz * dt;
+      if (p.landing && m.position.y <= 0.06 && p.vy < 0) {
+        // เศษชิ้นส่วนตกถึงพื้น: หยุดนิ่ง
+        m.position.y = 0.06; p.vy = 0; p.vx *= 0.3; p.vz *= 0.3; p.drag = 6;
+        p.spinX = p.spinY = p.spinZ = 0;
+      }
       m.rotation.x += p.spinX * dt;
       m.rotation.y += p.spinY * dt;
       m.rotation.z += p.spinZ * dt;
@@ -364,6 +469,7 @@ export class Effects {
     m.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0);
     m.scale.setScalar(s0);
     p.mat.opacity = p.alpha;
+    p.mat.blending = o.add ? THREE.AdditiveBlending : THREE.NormalBlending;
     m.visible = true;
   }
 }
