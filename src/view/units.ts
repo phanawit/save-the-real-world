@@ -39,6 +39,8 @@ interface View {
   fallP: number;          // 0 = ยืน, 1 = นอนสุด
   fallAxis: THREE.Vector3;
   fallTurns: number;
+  /** ตายด้วยท่าจากไฟล์ (ไม่ใช้ท่าล้มกลิ้งแบบเดิม) */
+  clipDeath: boolean;
   dropY: number | null;   // ตำแหน่ง y ของโดรนที่ร่วง/ลอยขึ้น
   dropV: number;
   // ฉลอง
@@ -201,7 +203,7 @@ export class UnitViews {
       tiltX: 0, tiltZ: 0, vTiltX: 0, vTiltZ: 0,
       spin: 0, wasAirborne: s.airborne, droneLean: 0, rotorAngle: Math.random() * 6,
       dead: false, fallT: 0, fallP: 0, fallAxis: new THREE.Vector3(1, 0, 0), fallTurns: 1,
-      dropY: null, dropV: 0,
+      dropY: null, dropV: 0, clipDeath: false,
       mode: this.celebrating ? 'dance' : 'normal', waitT: 0, riseP: 0, convert: false, convertT: -1, danceT: 0,
       look: teamLook(s.team),
       lastSinceAttack: s.sinceAttack, punchSide: 0, flashing: false,
@@ -234,6 +236,7 @@ export class UnitViews {
     v.fallAxis.set(dz, 0, -dx).normalize();
     v.fallTurns = v.kind === 'giant' ? 0 : 1;
     if (v.kind === 'drone') { v.dropY = v.model.root.position.y || s.y; v.dropV = 0; }
+    v.clipDeath = v.model.anim?.die() ?? false;
     v.model.setEyes(v.look, 0.25);
     this.setFlash(v, false);
     v.hp.group.visible = false;
@@ -283,6 +286,7 @@ export class UnitViews {
         else m.setEyes(v.look, EYE_INTENSITY);
         v.mode = 'rise';
         v.riseP = 1;
+        if (v.clipDeath) m.anim?.revive(1 / RISE_SPEED);   // เล่นท่าตายย้อนกลับ = ลุกขึ้น
       }
     } else if (v.mode === 'rise') {
       v.riseP = Math.max(0, v.riseP - RISE_SPEED * dt);
@@ -313,8 +317,9 @@ export class UnitViews {
       if (v.dead && v.dropY !== null) {
         if (v.mode === 'normal' || v.mode === 'wait') {           // ร่วงลงพื้น
           v.dropV -= 22 * dt;
-          v.dropY = Math.max(0.35, v.dropY + v.dropV * dt);
-          if (v.dropY <= 0.35) v.dropV = 0;
+          const floor = v.clipDeath ? 0 : 0.35;   // ท่าตายจากไฟล์: ชิ้นส่วนตกถึงพื้นเอง
+          v.dropY = Math.max(floor, v.dropY + v.dropV * dt);
+          if (v.dropY <= floor) v.dropV = 0;
         } else {                                                    // ลอยขึ้นมาที่ 1.8
           v.dropY += (1.8 - v.dropY) * Math.min(1, dt * 3);
         }
@@ -323,9 +328,10 @@ export class UnitViews {
       if (!v.dead || v.mode === 'rise' || dancing) y += Math.sin(this.time * 2.5 + v.phase) * 0.15;
     }
     const turns = v.kind === 'drone' ? 0.08 : v.fallTurns; // โดรนตกแล้วเอียงพิงขอบ ไม่ตีลังกาเต็มรอบ
-    const fallAngle = v.fallP * (Math.PI / 2 + Math.PI * 2 * turns);
-    const lieLift = v.kind === 'drone' ? 0 : v.fallP * m.height * 0.14;
-    y += Math.sin(v.fallP * Math.PI) * 0.6 + lieLift;
+    // ท่าตายจากไฟล์ล้มเองอยู่แล้ว: ไม่หมุนตัว ไม่เด้ง
+    const fallAngle = v.clipDeath ? 0 : v.fallP * (Math.PI / 2 + Math.PI * 2 * turns);
+    const lieLift = v.kind === 'drone' || v.clipDeath ? 0 : v.fallP * m.height * 0.14;
+    y += (v.clipDeath ? 0 : Math.sin(v.fallP * Math.PI) * 0.6) + lieLift;
     m.root.position.set(s.x, y, s.z);
 
     _qYaw.setFromAxisAngle(Y, v.yaw);

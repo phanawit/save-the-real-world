@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARD_ORDER, CELL_D, CELL_W, LEVELS, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -9,6 +9,14 @@ import type { Sfx } from './audio';
 import { Hud } from './ui/hud';
 import { createUnitModel, type UnitModel } from './view/models';
 import { S } from './strings';
+
+/** ตารางสำหรับโชว์ระยะโจมตี: ช่องขนาดเดียวกับช่องวาง ต่อลงไปถึงฝั่งศัตรูจนสุดลาน */
+const RANGE_ROWS_AHEAD = Math.floor((PLACE_ZONE.minZ + SIM.arenaHalfLength) / CELL_D);
+const RANGE_GRID = {
+  cols: Math.round((PLACE_ZONE.maxX - PLACE_ZONE.minX) / CELL_W),
+  rows: RANGE_ROWS_AHEAD + Math.round((PLACE_ZONE.maxZ - PLACE_ZONE.minZ) / CELL_D),
+  minZ: PLACE_ZONE.minZ - RANGE_ROWS_AHEAD * CELL_D,
+};
 
 export type Phase = 'title' | 'cutscene' | 'place' | 'battle' | 'result' | 'ending';
 
@@ -48,10 +56,9 @@ export class Game {
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ring: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
-  private rangeRing: THREE.Group;
-  private rangeFill: THREE.Mesh;
-  private rangeEdge: THREE.Mesh;
-  private rangeReach = 1;
+  /** ช่องในระยะโจมตี (ตารางเดียวกับช่องวาง ต่อเต็มลาน) */
+  private rangeCells: THREE.InstancedMesh;
+  private rangeKey = '';
   /** ตัวอย่างหุ่นแบบจางๆ ใต้เมาส์ก่อนวางจริง (สร้างครั้งเดียวต่อชนิด) */
   private ghosts = new Map<UnitKind, UnitModel>();
 
@@ -84,15 +91,16 @@ export class Game {
     this.ring.visible = false;
     this.scene.add(this.ring);
 
-    // วงระยะโจมตี: พื้นจางๆ + ขอบหนาเท่ากันทุกขนาด (สร้างรูปใหม่เมื่อระยะเปลี่ยน)
-    this.rangeRing = new THREE.Group();
-    this.rangeFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false }));
-    this.rangeEdge = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 96),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
-    for (const m of [this.rangeFill, this.rangeEdge]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 9; this.rangeRing.add(m); }
-    this.rangeRing.visible = false;
-    this.scene.add(this.rangeRing);
+    // ช่องในระยะโจมตี: สี่เหลี่ยมเหลืองจางๆ ทีละช่อง (แบบเกมหมากรุกออโต้)
+    this.rangeCells = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(CELL_W - 0.14, CELL_D - 0.14).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false }),
+      RANGE_GRID.cols * RANGE_GRID.rows,
+    );
+    this.rangeCells.renderOrder = 9;
+    this.rangeCells.frustumCulled = false;
+    this.rangeCells.count = 0;
+    this.scene.add(this.rangeCells);
 
     this.dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     this.dom.addEventListener('pointerleave', () => { this.mouseInside = false; });
@@ -412,28 +420,46 @@ export class Game {
         const ok = this.canPlace(this.selected, g.x, g.z);
         this.ringMat.color.setHex(ok ? 0x40ff80 : 0xff4040);
         if (ok) ghostAt = new THREE.Vector3(at.x, 0, at.z);   // วางได้ช่องนี้: โชว์หุ่นจางๆ กลางช่อง
-        // วงระยะโจมตีรอบช่อง (โดรน = วงระเบิดที่ทิ้งลงพื้น)
-        const st = UNITS[this.selected];
-        const reach = this.selected === 'drone' ? st.splash : st.range;
-        if (reach !== this.rangeReach) {
-          this.rangeReach = reach;
-          this.rangeFill.geometry.dispose();
-          this.rangeFill.geometry = new THREE.CircleGeometry(reach, 64);
-          this.rangeEdge.geometry.dispose();
-          this.rangeEdge.geometry = new THREE.RingGeometry(reach - 0.08, reach, 96);
-        }
-        this.rangeRing.position.set(at.x, 0.07, at.z);
+        this.showRange(this.selected, at.x, at.z);
         rangeOn = true;
       }
     }
     this.ring.visible = show;
-    this.rangeRing.visible = rangeOn;
+    if (!rangeOn && this.rangeKey) { this.rangeCells.count = 0; this.rangeKey = ''; }
     for (const [kind, m] of this.ghosts) m.root.visible = !!ghostAt && kind === this.selected;
     if (ghostAt && this.selected) {
       const m = this.ghost(this.selected);
       m.root.position.set(ghostAt.x, UNITS[this.selected].flying ? SIM.droneHeight : 0, ghostAt.z);
       m.root.visible = true;
     }
+  }
+
+  /**
+   * ระยะโจมตีเป็นช่อง: ช่องไหนมีส่วนใดอยู่ในระยะ ก็ไฮไลต์ช่องนั้น (ทั้งฝั่งเราและฝั่งศัตรู)
+   * โดรน = วงระเบิดที่ทิ้งลงพื้น · ไม่นับช่องที่หุ่นยืนเอง
+   */
+  private showRange(kind: UnitKind, ux: number, uz: number): void {
+    const key = `${kind}|${ux.toFixed(2)}|${uz.toFixed(2)}`;
+    if (key === this.rangeKey) return;
+    this.rangeKey = key;
+    const st = UNITS[kind];
+    const reach = kind === 'drone' ? st.splash : st.range;
+    const m = new THREE.Matrix4();
+    let n = 0;
+    for (let r = 0; r < RANGE_GRID.rows; r++) {
+      const cz = RANGE_GRID.minZ + (r + 0.5) * CELL_D;
+      for (let c = 0; c < RANGE_GRID.cols; c++) {
+        const cx = PLACE_ZONE.minX + (c + 0.5) * CELL_W;
+        if (Math.abs(cx - ux) < 0.01 && Math.abs(cz - uz) < 0.01) continue;
+        const dx = Math.max(0, Math.abs(cx - ux) - CELL_W / 2);
+        const dz = Math.max(0, Math.abs(cz - uz) - CELL_D / 2);
+        if (Math.hypot(dx, dz) > reach) continue;
+        m.makeTranslation(cx, 0.065, cz);
+        this.rangeCells.setMatrixAt(n++, m);
+      }
+    }
+    this.rangeCells.count = n;
+    this.rangeCells.instanceMatrix.needsUpdate = true;
   }
 
   private ghost(kind: UnitKind): UnitModel {

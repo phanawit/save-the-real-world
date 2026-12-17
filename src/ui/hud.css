@@ -108,7 +108,7 @@
 
 /* ---------- ค่าพลังตอนชี้ช่อง: 2 แท่ง แท่งละ 5 ขีด ---------- */
 #hud .stats {
-  position: absolute; left: 0; top: 0; margin-top: -58px; padding: 6px 10px 5px; pointer-events: none;
+  position: absolute; left: 0; top: 0; z-index: 20; padding: 6px 10px 5px; pointer-events: none;
   border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.75); background: rgba(8, 12, 22, 0.86);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }

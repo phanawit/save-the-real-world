@@ -143,15 +143,22 @@ export interface UnitAnim {
   /** moving = กำลังเดิน · active = false ตอนตาย/เต้น (ค้างท่าไว้) */
   update(dt: number, moving: boolean, active: boolean): void;
   attack(): void;
+  /** เล่นท่าตายจากไฟล์ (ค้างท่าสุดท้าย) · false = ไฟล์ไม่มีท่าตาย ใช้ท่าล้มแบบเดิม */
+  die(): boolean;
+  /** เล่นท่าตายย้อนกลับจนยืนขึ้น ใช้เวลา seconds วินาที (หุ่นฝั่งเราลุกขึ้นฉลอง) */
+  revive(seconds: number): void;
 }
 
 function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationClip[]): UnitAnim | undefined {
   if (!clips.length) return undefined;
-  const walkClip = clips.find((c) => /walk|run/i.test(c.name));
-  const atkClip = clips.find((c) => c !== walkClip);
+  const deathClip = clips.find((c) => /death|die/i.test(c.name));
+  const walkClip = clips.find((c) => c !== deathClip && /walk|run/i.test(c.name));
+  const atkClip = clips.find((c) => c !== walkClip && c !== deathClip);
   const mixer = new THREE.AnimationMixer(root);
   const walk = walkClip ? mixer.clipAction(walkClip) : null;
   const atk = atkClip ? mixer.clipAction(atkClip) : null;
+  const death = deathClip ? mixer.clipAction(deathClip) : null;
+  if (death) { death.setLoop(THREE.LoopOnce, 1); death.clampWhenFinished = true; }
   if (atk) { atk.setLoop(THREE.LoopOnce, 1); atk.clampWhenFinished = true; }
   // ไม่มีท่ายืน: ใช้เฟรมแรกของท่าเดินเป็นท่ายืน (กัน T-pose)
   if (walk) { walk.play(); walk.timeScale = 0; walk.time = 0; }
@@ -164,6 +171,8 @@ function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationCl
   let aiming = false;       // โหมดเล็งค้าง: กำลังยกแขน/เล็งอยู่
   let sinceAttack = 99;
   let wasMoving = false;
+  let dying = false;        // เล่นท่าตายอยู่/ค้างท่าตาย
+  let reviving = false;     // เล่นท่าตายย้อนกลับ
 
   const backToWalk = (moving: boolean): void => {
     if (!walk || !atk) return;
@@ -188,7 +197,36 @@ function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationCl
       atkLeft = (hit - start + cfg.follow) / cfg.speed;
       aiming = !!cfg.hold;
     },
+    die() {
+      if (!death) return false;
+      dying = true; reviving = false; aiming = false; atkLeft = 0;
+      death.reset();
+      death.timeScale = 1;
+      death.setEffectiveWeight(1);
+      death.play();
+      for (const a of [walk, atk]) if (a?.isRunning() || a?.paused) death.crossFadeFrom(a, 0.12, false);
+      return true;
+    },
+    revive(seconds) {
+      if (!death || !dying) return;
+      reviving = true;
+      death.paused = false;
+      death.enabled = true;
+      death.timeScale = -Math.max(0.05, death.time) / Math.max(0.1, seconds);
+      death.play();
+    },
     update(dt, moving, active) {
+      if (dying) {
+        mixer.update(dt);
+        if (reviving && death && death.time <= 1e-3) {
+          // ยืนขึ้นแล้ว: กลับท่ายืน
+          dying = false; reviving = false;
+          death.stop();
+          if (walk) { walk.reset(); walk.time = 0; walk.timeScale = 0; walk.setEffectiveWeight(1); walk.play(); }
+          mixer.update(0);
+        }
+        return;
+      }
       if (!active) return;
       sinceAttack += dt;
       if (aiming) {

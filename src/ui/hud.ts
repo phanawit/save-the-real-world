@@ -107,8 +107,9 @@ export class Hud {
       el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
       c.addEventListener('click', () => h.onCard(UNIT_KINDS.indexOf(k)));
-      // ชี้การ์ด = โชว์ค่าพลังเหนือการ์ด
-      c.addEventListener('pointerenter', () => this.showStats(k, c));
+      // ชี้การ์ด = โชว์ค่าพลังติดปลายเมาส์
+      c.addEventListener('pointerenter', (e) => this.showStats(k, e.clientX, e.clientY));
+      c.addEventListener('pointermove', (e) => this.moveStats(e.clientX, e.clientY));
       c.addEventListener('pointerleave', () => this.showStats(null));
       this.cards.set(k, c);
     });
@@ -160,17 +161,22 @@ export class Hud {
     for (const [k, c] of this.cards) c.classList.toggle('hidden', classOf(k) !== this.curClass);
   }
 
-  /** โชว์ค่าพลังของหุ่นเหนือการ์ดที่เมาส์ชี้ · kind = null ซ่อน */
-  private showStats(kind: UnitKind | null, card?: HTMLElement): void {
+  /** โชว์ค่าพลังของหุ่นที่ปลายเมาส์ · kind = null ซ่อน */
+  private showStats(kind: UnitKind | null, mx = 0, my = 0): void {
     this.stats.classList.toggle('hidden', !kind);
-    if (!kind || !card) return;
+    if (!kind) return;
     this.statName.textContent = UNIT_TEXT[kind].name;
     const r = UNIT_RATING[kind];
     this.statSegs.hp.forEach((s, i) => s.classList.toggle('on', i < r.hp));
     this.statSegs.atk.forEach((s, i) => s.classList.toggle('on', i < r.atk));
-    const cr = card.getBoundingClientRect();
-    const x = cr.left + cr.width / 2 - this.stats.offsetWidth / 2;
-    const y = cr.top - this.stats.offsetHeight - 70;   // สูงกว่าแท็บคลาส ไม่บังปุ่ม
+    this.moveStats(mx, my);
+  }
+
+  /** วางกล่องค่าพลังเหนือขวาของปลายเมาส์ (ไม่ล้นขอบจอ) */
+  private moveStats(mx: number, my: number): void {
+    const w = this.stats.offsetWidth, h = this.stats.offsetHeight;
+    const x = Math.min(window.innerWidth - w - 4, mx + 14);
+    const y = Math.max(4, my - h - 10);
     this.stats.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
