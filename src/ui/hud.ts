@@ -74,7 +74,17 @@ export class Hud {
     // แถบบน
     this.topbar = el('div', 'topbar hidden', this.root);
     this.levelEl = el('span', 'level', this.topbar);   // แถบบนบอกแค่ด่าน
-    this.help = el('div', 'help hidden', this.root, S.cameraHelp);
+    // วิธีควบคุมกล้อง: รูปปุ่ม/เมาส์ + คำสั้นๆ
+    this.help = el('div', 'help hidden', this.root);
+    this.help.setAttribute('aria-label', S.cameraHelp);
+    for (const [file, label] of [['move', S.helpMove], ['rotate', S.helpRotate], ['zoom', S.helpZoom], ['reset', S.helpReset]] as const) {
+      const item = el('div', `hitem ${file}`, this.help);
+      const img = el('img', '', item);
+      img.src = `${import.meta.env.BASE_URL}ui/controls/${file}.png`;
+      img.alt = '';
+      img.draggable = false;
+      el('span', '', item, label);
+    }
     this.tutorial = el('div', 'tutorial hidden', this.root);
     this.soundBtn = el('button', 'sound', this.root);
     this.soundBtn.addEventListener('click', () => h.onMute());

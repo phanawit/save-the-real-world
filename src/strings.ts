@@ -23,6 +23,10 @@ export const S = {
   time: (t: number) => `Time ${t}`,
 
   cameraHelp: 'WASD move · Right-drag rotate · Wheel zoom · R reset camera',
+  helpMove: 'Move',
+  helpRotate: 'Right-drag: rotate',
+  helpZoom: 'Wheel: zoom',
+  helpReset: 'Reset camera',
   tutorial: ['1. Pick a robot', '2. Place it on the blue area', '3. Press Fight!'],
   soundOn: '🔊 Sound',
   soundOff: '🔇 Muted',

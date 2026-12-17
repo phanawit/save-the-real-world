@@ -14,10 +14,15 @@
   background: rgba(8, 12, 22, 0.78); font-weight: 700; font-size: 18px; white-space: nowrap;
 }
 
+/* วิธีควบคุมกล้อง: แถวรูปปุ่ม/เมาส์ มีคำอธิบายใต้รูป */
 #hud .help {
-  position: absolute; top: 10px; left: 12px; max-width: 230px; padding: 6px 10px; border-radius: 10px;
-  background: rgba(8, 12, 22, 0.6); line-height: 1.35;
+  position: absolute; top: 10px; left: 12px; display: flex; align-items: flex-end; gap: 12px; padding: 8px 12px 6px;
+  border-radius: 12px; background: rgba(8, 12, 22, 0.6); pointer-events: none;
 }
+#hud .help .hitem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#hud .help .hitem img { display: block; height: 46px; width: auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+#hud .help .hitem.rotate img, #hud .help .hitem.zoom img { height: 62px; }
+#hud .help .hitem span { font-size: 13px; font-weight: 700; white-space: nowrap; opacity: 0.9; }
 #hud .tutorial {
   position: absolute; top: 112px; left: 12px; padding: 8px 12px; border-radius: 10px;
   background: rgba(8, 12, 22, 0.7); line-height: 1.6;
