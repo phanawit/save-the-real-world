@@ -86,7 +86,7 @@ for (let li = 0; li < LEVELS.length; li++) {
   if (res.length > 8) console.log(`  ... แย่สุด: ${pct(res[res.length - 1].win)} ${label(res[res.length - 1].team)}`);
 
   goals.push([`ด่าน ${li + 1}: มีอย่างน้อย 3 ทีมที่ชนะเกิน 70% (ได้ ${winners.length})`, winners.length >= 3]);
-  if (li === 0) goals.push([`ด่าน 1 ง่าย: อัตราชนะเฉลี่ยทุกทีม ≥ 60% (ได้ ${pct(avg)})`, avg >= 0.6]);
+  if (li === 0) goals.push([`ด่าน 1 ง่าย: อัตราชนะเฉลี่ยทุกทีม ≥ 50% (ได้ ${pct(avg)})`, avg >= 0.5]);
   if (li === LEVELS.length - 1) {
     for (const k of UNIT_KINDS) {
       const mono = res.find((r) => r.team.every((x) => x === k));

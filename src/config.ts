@@ -28,7 +28,7 @@ export interface EnemySpawn { kind: UnitKind; x: number; z: number }
 export interface LevelDef { budget: number; enemies: EnemySpawn[]; mood: Mood }
 
 export const LEVELS: LevelDef[] = [
-  { budget: 6, mood: 'day', enemies: [-4, -2, 0, 2, 4].map((x) => ({ kind: 'puncher' as UnitKind, x, z: -6 })) },
+  { budget: 5, mood: 'day', enemies: [-4, -2, 0, 2, 4].map((x) => ({ kind: 'puncher' as UnitKind, x, z: -6 })) },
   { budget: 10, mood: 'evening', enemies: [
     { kind: 'shield', x: 0, z: -5 },
     { kind: 'puncher', x: -2.5, z: -5.5 }, { kind: 'puncher', x: 2.5, z: -5.5 }, { kind: 'puncher', x: -4.5, z: -6 },
