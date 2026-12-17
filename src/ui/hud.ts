@@ -107,11 +107,14 @@ export class Hud {
       el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
       c.addEventListener('click', () => h.onCard(UNIT_KINDS.indexOf(k)));
+      // ชี้การ์ด = โชว์ค่าพลังเหนือการ์ด
+      c.addEventListener('pointerenter', () => this.showStats(k, c));
+      c.addEventListener('pointerleave', () => this.showStats(null));
       this.cards.set(k, c);
     });
     this.setClass('fighter');
 
-    // ค่าพลังตอนชี้ช่อง: 2 แท่งแนวตั้ง แท่งละ 5 ขีด (เลือด / โจมตี)
+    // ค่าพลังตอนชี้การ์ด: 2 แท่งแนวตั้ง แท่งละ 5 ขีด (เลือด / โจมตี)
     this.stats = el('div', 'stats hidden', this.root);
     this.statName = el('div', 'sname', this.stats);
     const cols = el('div', 'scols', this.stats);
@@ -157,15 +160,18 @@ export class Hud {
     for (const [k, c] of this.cards) c.classList.toggle('hidden', classOf(k) !== this.curClass);
   }
 
-  /** โชว์ค่าพลังของหุ่นที่เลือกไว้ข้างช่องที่เมาส์ชี้ (พิกัดหน้าจอ) · kind = null ซ่อน */
-  showStats(kind: UnitKind | null, x = 0, y = 0): void {
+  /** โชว์ค่าพลังของหุ่นเหนือการ์ดที่เมาส์ชี้ · kind = null ซ่อน */
+  private showStats(kind: UnitKind | null, card?: HTMLElement): void {
     this.stats.classList.toggle('hidden', !kind);
-    if (!kind) return;
-    this.stats.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    if (!kind || !card) return;
     this.statName.textContent = UNIT_TEXT[kind].name;
     const r = UNIT_RATING[kind];
     this.statSegs.hp.forEach((s, i) => s.classList.toggle('on', i < r.hp));
     this.statSegs.atk.forEach((s, i) => s.classList.toggle('on', i < r.atk));
+    const cr = card.getBoundingClientRect();
+    const x = cr.left + cr.width / 2 - this.stats.offsetWidth / 2;
+    const y = cr.top - this.stats.offsetHeight - 70;   // สูงกว่าแท็บคลาส ไม่บังปุ่ม
+    this.stats.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   showLoading(on: boolean): void { this.loadingEl.classList.toggle('hidden', !on); }
@@ -239,7 +245,10 @@ export class Hud {
 
   showHelp(on: boolean): void { this.help.classList.toggle('hidden', !on); }
 
-  showBuild(on: boolean): void { this.build.classList.toggle('hidden', !on); }
+  showBuild(on: boolean): void {
+    this.build.classList.toggle('hidden', !on);
+    if (!on) this.showStats(null);
+  }
 
   updateBuild(b: BuildInfo): void {
     for (const [k, c] of this.cards) {

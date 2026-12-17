@@ -16,8 +16,8 @@ export const S = {
   fakeNews: ['BREAKING!!', 'THEY HATE US!', 'TRUST NO ONE!'],
 
   level: (n: number) => `Level ${n}`,
-  budget: (left: number, total: number) => `Points ${left}/${total}`,
-  price: (cost: number) => `${cost} pts.`,
+  budget: (left: number, total: number) => `${left}/${total}`,   // มีรูปเหรียญข้างหน้า (hud.css)
+  price: (cost: number) => `${cost}`,   // มีรูปเหรียญต่อท้าย (hud.css)
   ours: (n: number) => `● Allies ${n}`,
   enemy: (n: number) => `▲ Enemies ${n}`,
   time: (t: number) => `Time ${t}`,

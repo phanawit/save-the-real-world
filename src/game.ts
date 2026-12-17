@@ -48,6 +48,10 @@ export class Game {
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ring: THREE.Mesh;
   private ringMat: THREE.MeshBasicMaterial;
+  private rangeRing: THREE.Group;
+  private rangeFill: THREE.Mesh;
+  private rangeEdge: THREE.Mesh;
+  private rangeReach = 1;
   /** ตัวอย่างหุ่นแบบจางๆ ใต้เมาส์ก่อนวางจริง (สร้างครั้งเดียวต่อชนิด) */
   private ghosts = new Map<UnitKind, UnitModel>();
 
@@ -79,6 +83,16 @@ export class Game {
     this.ring.renderOrder = 10;
     this.ring.visible = false;
     this.scene.add(this.ring);
+
+    // วงระยะโจมตี: พื้นจางๆ + ขอบหนาเท่ากันทุกขนาด (สร้างรูปใหม่เมื่อระยะเปลี่ยน)
+    this.rangeRing = new THREE.Group();
+    this.rangeFill = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false }));
+    this.rangeEdge = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 96),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
+    for (const m of [this.rangeFill, this.rangeEdge]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 9; this.rangeRing.add(m); }
+    this.rangeRing.visible = false;
+    this.scene.add(this.rangeRing);
 
     this.dom.addEventListener('pointermove', (e) => this.onPointerMove(e));
     this.dom.addEventListener('pointerleave', () => { this.mouseInside = false; });
@@ -387,7 +401,7 @@ export class Game {
   private updateRing(): void {
     let show = false;
     let ghostAt: THREE.Vector3 | null = null;
-    let statsAt: { x: number; y: number } | null = null;
+    let rangeOn = false;
     if (this.phase === 'place' && this.selected && this.mouseInside) {
       const g = this.groundPoint();
       const cell = g ? cellAt(g.x, g.z) : null;
@@ -398,15 +412,22 @@ export class Game {
         const ok = this.canPlace(this.selected, g.x, g.z);
         this.ringMat.color.setHex(ok ? 0x40ff80 : 0xff4040);
         if (ok) ghostAt = new THREE.Vector3(at.x, 0, at.z);   // วางได้ช่องนี้: โชว์หุ่นจางๆ กลางช่อง
-        // ค่าพลังโชว์ชิดขอบขวาของช่อง
-        const p = new THREE.Vector3(at.x + CELL_W / 2 + 0.1, 0, at.z).project(this.cam.camera);
-        const r = this.dom.getBoundingClientRect();
-        statsAt = { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+        // วงระยะโจมตีรอบช่อง (โดรน = วงระเบิดที่ทิ้งลงพื้น)
+        const st = UNITS[this.selected];
+        const reach = this.selected === 'drone' ? st.splash : st.range;
+        if (reach !== this.rangeReach) {
+          this.rangeReach = reach;
+          this.rangeFill.geometry.dispose();
+          this.rangeFill.geometry = new THREE.CircleGeometry(reach, 64);
+          this.rangeEdge.geometry.dispose();
+          this.rangeEdge.geometry = new THREE.RingGeometry(reach - 0.08, reach, 96);
+        }
+        this.rangeRing.position.set(at.x, 0.07, at.z);
+        rangeOn = true;
       }
     }
     this.ring.visible = show;
-    if (statsAt && this.selected) this.hud.showStats(this.selected, statsAt.x, statsAt.y);
-    else this.hud.showStats(null);
+    this.rangeRing.visible = rangeOn;
     for (const [kind, m] of this.ghosts) m.root.visible = !!ghostAt && kind === this.selected;
     if (ghostAt && this.selected) {
       const m = this.ghost(this.selected);
