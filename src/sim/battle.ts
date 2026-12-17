@@ -3,7 +3,8 @@ import { SIM, UNITS, type UnitKind, type UnitStats } from '../config';
 
 export type Team = 0 | 1;
 export type Outcome = 'blue' | 'red' | 'draw';
-export interface SpawnSpec { kind: UnitKind; team: Team; x: number; z: number }
+/** stats = ค่าหลังบัฟ (ไม่ใส่ = ค่าปกติของชนิดนั้น) */
+export interface SpawnSpec { kind: UnitKind; team: Team; x: number; z: number; stats?: UnitStats }
 export interface SimUnit {
   id: number; kind: UnitKind; team: Team; stats: UnitStats;
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
@@ -63,7 +64,7 @@ export class Battle {
     this.rng = makeRng(seed);
     let id = 1;
     for (const s of spawns) {
-      const stats = UNITS[s.kind];
+      const stats = s.stats ?? UNITS[s.kind];
       const u: SimUnit = {
         id: id++, kind: s.kind, team: s.team, stats,
         x: s.x, y: stats.flying ? SIM.droneHeight : 0, z: s.z, vx: 0, vy: 0, vz: 0,

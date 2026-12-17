@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { UNITS, type UnitKind } from '../config';
 import type { Team } from '../sim/battle';
-import { createUnitModel, teamLook, EYE_INTENSITY, type EyeLook, type UnitModel } from './models';
+import { createUnitModel, teamLook, EYE_INTENSITY, VISUAL_SCALE, type EyeLook, type UnitModel } from './models';
+import { DeathVfx } from './deathVfx.js';
 
 export interface UnitState {       // SimUnit ใช้แทนได้ตรงๆ
   id: number; kind: UnitKind; team: Team; x: number; y: number; z: number; facing: number;
@@ -90,7 +91,15 @@ export class UnitViews {
   /** ซ่อนหลอดเลือดทั้งหมด (ระหว่างคัตซีน) */
   hideBars = false;
 
-  constructor(private scene: THREE.Scene, private fx: UnitFx) {}
+  /** VFX ท่าตายของแต่ละชนิด (ไฟช็อต ควัน ระเบิด พื้นแตก) */
+  private deathFx: DeathVfx;
+
+  constructor(private scene: THREE.Scene, private fx: UnitFx) {
+    this.deathFx = new DeathVfx(THREE, scene);
+  }
+
+  /** แรงเขย่ากล้องจาก VFX ท่าตาย (0..1) */
+  get shake(): number { return this.deathFx.shake; }
 
   /** สร้าง/ลบภาพตาม id ของ states (เก็บ reference ของ state ไว้อ่านทุกเฟรม) */
   sync(states: UnitState[]): void {
@@ -106,6 +115,7 @@ export class UnitViews {
 
   clear(): void {
     for (const [id, v] of this.views) this.remove(id, v);
+    this.deathFx.clear();
     this.celebrating = false;
     this.held.clear();
     this.spins.clear();
@@ -195,6 +205,7 @@ export class UnitViews {
     this.time += dt;
     const camPos = camera.getWorldPosition(new THREE.Vector3());
     for (const v of this.views.values()) this.updateView(v, dt, camPos, camera.quaternion);
+    this.deathFx.update(dt);
   }
 
   // ---------------------------------------------------------------------------
@@ -246,6 +257,7 @@ export class UnitViews {
   }
 
   private remove(id: number, v: View): void {
+    this.deathFx.stop(id);
     this.scene.remove(v.model.root);
     this.scene.remove(v.hp.group);
     v.hp.fillMat.dispose();
@@ -263,6 +275,8 @@ export class UnitViews {
     v.fallTurns = v.kind === 'giant' ? 0 : 1;
     if (v.kind === 'drone') { v.dropY = v.model.root.position.y || s.y; v.dropV = 0; }
     v.clipDeath = v.model.anim?.die() ?? false;
+    v.model.root.updateMatrixWorld(true);
+    this.deathFx.start(s.id, v.kind, v.model.root, v.model.height * VISUAL_SCALE, v.model.paintMats);
     v.model.setEyes(v.look, 0.25);
     this.setFlash(v, false);
     v.hp.group.visible = false;
@@ -313,6 +327,7 @@ export class UnitViews {
         v.mode = 'rise';
         v.riseP = 1;
         if (v.clipDeath) m.anim?.revive(1 / RISE_SPEED);   // เล่นท่าตายย้อนกลับ = ลุกขึ้น
+        this.deathFx.stop(s.id);                              // เลิกไฟช็อต/ควัน คืนสีตัว
       }
     } else if (v.mode === 'rise') {
       v.riseP = Math.max(0, v.riseP - RISE_SPEED * dt);

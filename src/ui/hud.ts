@@ -1,6 +1,6 @@
 import './hud.css';
-import { CARD_ORDER, UNITS, UNIT_CLASSES, UNIT_KINDS, UNIT_RATING, classOf, type UnitClass, type UnitKind } from '../config';
-import { CLASS_TEXT, S, UNIT_TEXT } from '../strings';
+import { BUFF_MIN, CARD_ORDER, UNITS, UNIT_CLASSES, UNIT_KINDS, UNIT_RATING, classOf, type UnitClass, type UnitKind } from '../config';
+import { CLASS_TEXT, S, UNIT_TEXT, buffText } from '../strings';
 
 const UI = import.meta.env.BASE_URL + 'ui/units/';
 const PORTRAIT: Record<UnitKind, string> = {
@@ -25,6 +25,8 @@ export interface BuildInfo {
   selected: UnitKind | null; budgetLeft: number; canFight: boolean; hasPlaced: boolean;
   /** ขั้นสอนเล่นปัจจุบัน 0-2 หรือ null ถ้าไม่แสดง (3 = ทำครบแล้ว) */
   tutorial: number | null;
+  /** จำนวนหุ่นที่วางแล้วในแต่ละคลาส (ไว้โชว์บัฟ) */
+  classCount: Record<UnitClass, number>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
@@ -46,6 +48,7 @@ export class Hud {
   private build: HTMLElement;
   private cards = new Map<UnitKind, HTMLElement>();
   private tabs = new Map<UnitClass, HTMLElement>();
+  private tabCount = new Map<UnitClass, HTMLElement>();
   private curClass: UnitClass = 'fighter';
   private lastSelected: UnitKind | null = null;
   private stats: HTMLElement;
@@ -107,6 +110,10 @@ export class Hud {
       icon.alt = '';
       icon.draggable = false;
       el('span', '', t, CLASS_TEXT[cl.id]);
+      // บัฟ: ตัวนับ (มุมขวาบน) + ป้ายโบนัสเหนือแท็บ เมื่อครบ BUFF_MIN
+      this.tabCount.set(cl.id, el('div', 'tcount', t));
+      el('div', 'tbuff', t, buffText(cl.id));
+      t.title = `${CLASS_TEXT[cl.id]} ×${BUFF_MIN}: ${buffText(cl.id)}`;
       t.addEventListener('click', () => this.setClass(cl.id));
       this.tabs.set(cl.id, t);
     }
@@ -300,7 +307,13 @@ export class Hud {
     this.budgetEl.textContent = S.budget(info.budgetLeft, info.budget);
   }
 
-  showHelp(on: boolean): void { this.help.classList.toggle('hidden', !on); }
+  showHelp(on: boolean): void {
+    this.help.classList.toggle('hidden', !on);
+    this.help.classList.remove('fade');
+  }
+
+  /** ค่อยๆ จางหายไป (ตอนเริ่มสู้) */
+  fadeHelp(): void { this.help.classList.add('fade'); }
 
   showBuild(on: boolean): void {
     this.build.classList.toggle('hidden', !on);
@@ -308,6 +321,13 @@ export class Hud {
   }
 
   updateBuild(b: BuildInfo): void {
+    for (const [cl, t] of this.tabs) {
+      const n = b.classCount[cl];
+      t.classList.toggle('buffed', n >= BUFF_MIN);
+      const cnt = this.tabCount.get(cl)!;
+      cnt.textContent = `${Math.min(n, BUFF_MIN)}/${BUFF_MIN}`;
+      cnt.classList.toggle('hidden', n === 0);
+    }
     for (const [k, c] of this.cards) {
       c.classList.toggle('sel', b.selected === k);
       c.classList.toggle('poor', UNITS[k].cost > b.budgetLeft);

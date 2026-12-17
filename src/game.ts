@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, buffedStats, classCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -248,13 +248,16 @@ export class Game {
     this.hud.setTop({ level: this.levelIdx + 1, budgetLeft: left, budget: lv.budget, blue: this.placed.length, red: lv.enemies.length, time: null });
     this.hud.updateBuild({
       selected: this.selected, budgetLeft: left, canFight: this.placed.length > 0, hasPlaced: this.placed.length > 0,
+      classCount: classCounts(this.placed.map((p) => p.kind)),
       tutorial: this.levelIdx === 0 ? (this.placed.length > 0 ? 2 : this.selected ? 1 : 0) : null,
     });
   }
 
   startBattle(): void {
     const spawns: SpawnSpec[] = [];
-    for (const p of this.placed) spawns.push({ kind: p.kind, team: 0, x: p.x, z: p.z });
+    // บัฟคลาส: คลาสที่มีครบ 2 ตัวขึ้นไป หุ่นคลาสนั้นของเราได้ค่าเพิ่ม
+    const counts = classCounts(this.placed.map((p) => p.kind));
+    for (const p of this.placed) spawns.push({ kind: p.kind, team: 0, x: p.x, z: p.z, stats: buffedStats(p.kind, counts) });
     for (const e of LEVELS[this.levelIdx].enemies) spawns.push({ kind: e.kind, team: 1, x: e.x, z: e.z });
     this.resetScene();
     this.battle = new Battle(spawns, Math.floor(Math.random() * 0x7fffffff));
@@ -264,7 +267,7 @@ export class Game {
     this.city.showZone(false);
     this.hud.showBuild(false);
     this.hud.hideTutorial();
-    this.hud.showHelp(true);
+    this.hud.fadeHelp();
     this.cam.orbit = false;
     this.cam.setEnabled(true);
   }
@@ -451,11 +454,79 @@ export class Game {
       worldDt = dt * (this.finisher?.timeScale ?? 1);
     }
 
+    // ทางแสงของกระสุน / ควันหางระเบิด
+    if (this.phase === 'battle' && this.battle) {
+      for (const p of this.battle.projectiles) {
+        if (p.kind === 'bullet') this.fx.trail(p.x, p.y, p.z, p.team === 0 ? 0x8ff0ff : 0xffa04d, 0.09, 0.16);
+        else if (Math.random() < 0.5) this.fx.trail(p.x, p.y + 0.3, p.z, 0x8a8a8a, 0.14, 0.4, false);
+      }
+    }
+
     this.updateRing();
     this.cam.update(dt);
+    // เขย่ากล้อง (ตอนสู้ + VFX ท่าตาย) ไม่ใช้ตอนคัตซีน
+    const sh = Math.max(this.shake, this.units.shake * 0.6);
+    if (sh > 0.01 && !this.cam.cinematic) {
+      const c = this.cam.camera.position, a = sh * 0.22;
+      c.x += (Math.random() * 2 - 1) * a; c.y += (Math.random() * 2 - 1) * a; c.z += (Math.random() * 2 - 1) * a;
+    }
+    this.shake = Math.max(0, this.shake - dt * 2.5);
     this.city.update(dt);
     this.fx.update(worldDt);
     this.units.update(worldDt, this.cam.camera);
+  }
+
+  /** เขย่ากล้องช่วงสู้ (สะสมไว้ ค่อยๆ ลดลง) */
+  private shake = 0;
+  private addShake(a: number): void { this.shake = Math.min(1, Math.max(this.shake, a)); }
+
+  /** เอฟเฟกต์ตอนออกท่าโจมตี (ฝั่งผู้โจมตี) */
+  private attackFx(u: SimUnit): void {
+    const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
+    switch (u.kind) {
+      case 'puncher': {
+        const x = u.x + fx * 0.9, z = u.z + fz * 0.9;
+        this.fx.flash(x, 1.1, z, 0xffc04a, 0.5, 0.12);
+        this.fx.shockwave(x, 1.1, z, 0.8, 0xffffff, 0.22, fx, fz);
+        break;
+      }
+      case 'shield': {
+        const x = u.x + fx * 1.1, z = u.z + fz * 1.1;
+        this.fx.shockwave(x, 1.0, z, 1.6, 0x9fe4ff, 0.3, fx, fz);
+        this.fx.shockwave(x, 1.0, z, 1.0, 0xffffff, 0.22, fx, fz);
+        this.fx.sparks(x, 1.0, z, 6, 4, 0x8fd8ff);
+        break;
+      }
+      case 'gunner': {
+        const x = u.x + fx * 1.2, z = u.z + fz * 1.2;
+        this.fx.flash(x, 1.6, z, 0xffb347, 0.45, 0.1);
+        this.fx.shockwave(x, 1.6, z, 0.7, 0xffe2a8, 0.18, fx, fz);
+        this.fx.sparks(x, 1.6, z, 5, 4);
+        break;
+      }
+      case 'drone':
+        this.fx.flash(u.x, u.y - 0.4, u.z, 0xff6b4a, 0.4, 0.12);
+        break;
+      case 'giant':
+        this.fx.dust(u.x, u.z);
+        break;
+    }
+  }
+
+  /** เอฟเฟกต์ตอนโดน (ฝั่งผู้ถูกตี) */
+  private hitFx(x: number, y: number, z: number, cause: string): void {
+    if (cause === 'punch') {
+      this.fx.flash(x, y, z, 0xfff0a0, 0.9, 0.12);
+      this.fx.sparks(x, y, z, 10, 6);
+      this.addShake(0.06);
+    } else if (cause === 'bullet') {
+      this.fx.flash(x, y, z, 0xffd36b, 0.6, 0.1);
+      this.fx.sparks(x, y, z, 9, 6);
+    } else if (cause === 'block') {
+      this.fx.flash(x, y, z, 0x9fe4ff, 0.8, 0.12);
+      this.fx.sparks(x, y, z, 14, 7, 0x8fd8ff);
+      this.fx.shockwave(x, y, z, 1.1, 0x9fe4ff, 0.25);
+    }
   }
 
   private stepBattle(dt: number): void {
@@ -483,15 +554,38 @@ export class Game {
         switch (ev.type) {
           case 'attack':
             {
-              const k = b.getUnit(ev.id)?.kind;
-              if (k === 'gunner') this.sfx.shoot();
-              else if (k === 'puncher' || k === 'shield') this.sfx.melee();
+              const u = b.getUnit(ev.id);
+              if (u?.kind === 'gunner') this.sfx.shoot();
+              else if (u?.kind === 'puncher' || u?.kind === 'shield') this.sfx.melee();
+              if (u) this.attackFx(u);
             }
             break;
-          case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
+          case 'hit': this.fx.hit(ev.x, ev.y, ev.z, ev.cause); this.hitFx(ev.x, ev.y, ev.z, ev.cause); this.units.onHit(ev.id); this.sfx.hit(); break;
           case 'die': if (this.pendingFinish?.victim.id !== ev.id) this.units.onDie(ev.id); break;
-          case 'explode': this.fx.explosion(ev.x, ev.z, ev.r); this.sfx.explode(); break;
-          case 'smash': this.fx.smash(ev.x, ev.z, ev.r); this.sfx.smash(); break;
+          case 'explode':
+            // ระเบิดโดรน: ลูกไฟ คลื่นกระแทก ประกาย เศษ รอยไหม้
+            this.fx.explosion(ev.x, ev.z, ev.r);
+            this.fx.fireball(ev.x, 0.7, ev.z, ev.r * 0.8);
+            this.fx.flash(ev.x, 0.9, ev.z, 0xffe7a0, ev.r * 1.3, 0.18);
+            this.fx.shockwave(ev.x, 0.08, ev.z, ev.r * 2.2, 0xffd9a0, 0.45);
+            this.fx.sparks(ev.x, 0.6, ev.z, 22, 9);
+            this.fx.debris(ev.x, 0.3, ev.z, 8, 4, 0x5a5048);
+            this.fx.crack(ev.x, ev.z, ev.r * 0.8);
+            this.addShake(0.3);
+            this.sfx.explode();
+            break;
+          case 'smash':
+            // ยักษ์ทุบ: คลื่นพื้นสองชั้น หินกระเด็น พื้นร้าว
+            this.fx.smash(ev.x, ev.z, ev.r);
+            this.fx.flash(ev.x, 0.5, ev.z, 0xfff0d0, ev.r * 1.1, 0.15);
+            this.fx.shockwave(ev.x, 0.08, ev.z, ev.r + 2.2, 0xffffff, 0.4);
+            this.fx.shockwave(ev.x, 0.1, ev.z, ev.r + 1, 0xd9c7a7, 0.6);
+            this.fx.debris(ev.x, 0.3, ev.z, 14, 5, 0x9a8a70);
+            this.fx.sparks(ev.x, 0.4, ev.z, 12, 6);
+            this.fx.crack(ev.x, ev.z, ev.r);
+            this.addShake(0.35);
+            this.sfx.smash();
+            break;
         }
       }
     }

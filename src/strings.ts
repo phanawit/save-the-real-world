@@ -1,4 +1,4 @@
-import type { UnitClass, UnitKind } from './config';
+import { CLASS_BUFF, type UnitClass, type UnitKind } from './config';
 
 /** All text the player sees (English) */
 export const S = {
@@ -60,3 +60,12 @@ export const CLASS_TEXT: Record<UnitClass, string> = {
   tank: 'Tank',
   range: 'Long Range',
 };
+
+/** ข้อความโบนัสของบัฟคลาส (คิดจากตัวเลขใน config) */
+export function buffText(cl: UnitClass): string {
+  const b = CLASS_BUFF[cl];
+  const pct = (m: number): string => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+  if (cl === 'fighter') return `DMG ${pct(b.damage)}`;
+  if (cl === 'tank') return `HP ${pct(b.hp)}`;
+  return `DMG ${pct(b.damage)} · slower`;
+}
