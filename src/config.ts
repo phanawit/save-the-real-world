@@ -24,7 +24,7 @@ export const SIM = {
 export const PLACE_ZONE = { minX: -15.2, maxX: 15.2, minZ: 2, maxZ: 15.2 };   // เต็มกรอบเส้นประของลาน (±15.5)
 
 /** ตารางวางหุ่น: แบ่งเขตวางเป็นช่อง วางได้ช่องละ 1 ตัว (แถว 0 = ใกล้ศัตรูที่สุด) */
-export const PLACE_GRID = { cols: 10, rows: 4 };
+export const PLACE_GRID = { cols: 16, rows: 6 };   // ช่องละประมาณ 1.9 × 2.2 หน่วย
 export const CELL_W = (PLACE_ZONE.maxX - PLACE_ZONE.minX) / PLACE_GRID.cols;
 export const CELL_D = (PLACE_ZONE.maxZ - PLACE_ZONE.minZ) / PLACE_GRID.rows;
 
