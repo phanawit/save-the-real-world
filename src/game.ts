@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, BUFF_MIN, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -235,6 +235,9 @@ export class Game {
       states.push(toState(5000 + i, e.kind, 1, e.x, UNITS[e.kind].flying ? SIM.droneHeight : 0, e.z, 0));
     });
     this.units.sync(states);
+    // ป้ายบัฟเหนือหัว: หุ่นชนิดที่วางครบ 2 ตัว
+    const counts = kindCounts(this.placed.map((p) => p.kind));
+    this.units.setBuffed(this.placed.filter((p) => counts[p.kind] >= BUFF_MIN).map((p) => p.id));
     this.updateHudPlace();
   }
 
@@ -262,6 +265,7 @@ export class Game {
     this.resetScene();
     this.battle = new Battle(spawns, Math.floor(Math.random() * 0x7fffffff));
     this.units.sync(this.battle.units);
+    this.units.setBuffed(this.battle.units.filter((u) => u.team === 0 && u.stats !== UNITS[u.kind]).map((u) => u.id));
     this.acc = 0;
     this.phase = 'battle';
     this.city.showZone(false);

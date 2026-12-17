@@ -1,6 +1,6 @@
 // ภาพหุ่นทุกตัว ท่าทาง (procedural) หลอดเลือด ฉากเปลี่ยนฝั่งและเต้น
 import * as THREE from 'three';
-import { UNITS, type UnitKind } from '../config';
+import { UNITS, classOf, type UnitClass, type UnitKind } from '../config';
 import type { Team } from '../sim/battle';
 import { createUnitModel, teamLook, EYE_INTENSITY, VISUAL_SCALE, type EyeLook, type UnitModel } from './models';
 import { DeathVfx } from './deathVfx.js';
@@ -90,6 +90,9 @@ export class UnitViews {
   private spins = new Map<number, THREE.Quaternion>();
   /** ซ่อนหลอดเลือดทั้งหมด (ระหว่างคัตซีน) */
   hideBars = false;
+  /** หุ่นที่ได้บัฟ: มีป้ายคลาสลอยเหนือหัว */
+  private buffed = new Set<number>();
+  private badges = new Map<number, THREE.Sprite>();
 
   /** VFX ท่าตายของแต่ละชนิด (ไฟช็อต ควัน ระเบิด พื้นแตก) */
   private deathFx: DeathVfx;
@@ -116,6 +119,7 @@ export class UnitViews {
   clear(): void {
     for (const [id, v] of this.views) this.remove(id, v);
     this.deathFx.clear();
+    this.buffed.clear();
     this.celebrating = false;
     this.held.clear();
     this.spins.clear();
@@ -123,6 +127,9 @@ export class UnitViews {
   }
 
   get count(): number { return this.views.size; }
+
+  /** กำหนดหุ่นที่ได้บัฟ (id ของ state) */
+  setBuffed(ids: Iterable<number>): void { this.buffed = new Set(ids); }
 
   // ---------- ใช้ในคัตซีนปิดท้าย ----------
   holdDeath(id: number, on: boolean): void { if (on) this.held.add(id); else this.held.delete(id); }
@@ -257,6 +264,8 @@ export class UnitViews {
   }
 
   private remove(id: number, v: View): void {
+    const badge = this.badges.get(id);
+    if (badge) { badge.removeFromParent(); badge.material.dispose(); this.badges.delete(id); }
     this.deathFx.stop(id);
     this.scene.remove(v.model.root);
     this.scene.remove(v.hp.group);
@@ -483,6 +492,25 @@ export class UnitViews {
       m.rotors[i].quaternion.copy(v.rotorPose[i].q).multiply(_q.setFromAxisAngle(Y, v.rotorAngle + i * 0.7));
     }
 
+    // ---- ป้ายบัฟเหนือหัว ----
+    const wantBadge = this.buffed.has(s.id) && s.alive && !v.dead && !this.hideBars;
+    let badge = this.badges.get(s.id);
+    if (wantBadge && !badge) {
+      badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(classOf(v.kind)), depthTest: false, transparent: true }));
+      badge.renderOrder = 12;
+      this.scene.add(badge);
+      this.badges.set(s.id, badge);
+    }
+    if (badge) {
+      badge.visible = wantBadge;
+      if (wantBadge) {
+        const hpOn = s.everHit && !this.celebrating;
+        const bob = Math.sin(this.time * 3 + v.phase) * 0.06;
+        badge.position.set(s.x, m.root.position.y + m.height + (hpOn ? 0.95 : 0.6) + bob, s.z);
+        badge.scale.setScalar(1.05 * (1 + Math.sin(this.time * 5 + v.phase) * 0.05));
+      }
+    }
+
     // ---- หลอดเลือด ----
     const show = s.everHit && s.alive && !v.dead && !this.celebrating && !this.hideBars;
     v.hp.group.visible = show;
@@ -495,4 +523,32 @@ export class UnitViews {
       v.hp.fillMat.color.copy(ratio > 0.5 ? HP_GREEN : ratio > 0.25 ? HP_YELLOW : HP_RED);
     }
   }
+}
+
+// ---------- ป้ายบัฟ: วงทองเรืองแสง + ไอคอนคลาส (วาดลง canvas ครั้งเดียวต่อคลาส) ----------
+const BADGE_ICON: Record<UnitClass, string> = { fighter: 'class-fighter.png', tank: 'class-tank.png', range: 'class-range.png' };
+const badgeTex = new Map<UnitClass, THREE.CanvasTexture>();
+function badgeTexture(cl: UnitClass): THREE.CanvasTexture {
+  let tex = badgeTex.get(cl);
+  if (tex) return tex;
+  const S = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const c = cv.getContext('2d')!;
+  const glow = c.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S / 2);
+  glow.addColorStop(0, 'rgba(255, 210, 63, 0.9)');
+  glow.addColorStop(0.7, 'rgba(255, 180, 40, 0.35)');
+  glow.addColorStop(1, 'rgba(255, 180, 40, 0)');
+  c.fillStyle = glow;
+  c.fillRect(0, 0, S, S);
+  c.beginPath(); c.arc(S / 2, S / 2, S * 0.34, 0, Math.PI * 2);
+  c.fillStyle = '#10182a'; c.fill();
+  c.lineWidth = 6; c.strokeStyle = '#ffd23f'; c.stroke();
+  tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  badgeTex.set(cl, tex);
+  const img = new Image();
+  img.onload = () => { c.drawImage(img, S * 0.22, S * 0.22, S * 0.56, S * 0.56); tex!.needsUpdate = true; };
+  img.src = `${import.meta.env.BASE_URL}ui/units/${BADGE_ICON[cl]}`;
+  return tex;
 }
