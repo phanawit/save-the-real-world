@@ -58,3 +58,27 @@ export const LEVELS: LevelDef[] = [
     { kind: 'drone', x: -2, z: -13 }, { kind: 'drone', x: 2, z: -13 },
   ] },
 ];
+
+// ---------- คลาสหุ่นและค่าพลังแบบขีด (ใช้ในแถบเลือกหุ่น) ----------
+export type UnitClass = 'fighter' | 'tank' | 'range';
+/** คลาสและหุ่นในแต่ละคลาส เรียงตามที่แสดงในแถบเลือก (ปุ่มลัด 1–5 ไล่ตามลำดับนี้) */
+export const UNIT_CLASSES: { id: UnitClass; units: UnitKind[] }[] = [
+  { id: 'fighter', units: ['puncher', 'giant'] },
+  { id: 'tank', units: ['shield'] },
+  { id: 'range', units: ['gunner', 'drone'] },
+];
+export const CARD_ORDER: UnitKind[] = UNIT_CLASSES.flatMap((c) => c.units);
+export const classOf = (k: UnitKind): UnitClass => UNIT_CLASSES.find((c) => c.units.includes(k))!.id;
+
+/**
+ * ค่าพลังแบบ 5 ขีด ให้ผู้เล่นเทียบกันง่ายๆ (ตัดสินจากค่าจริงด้านบน)
+ * เลือด: puncher 100 · drone 100 · gunner 120 · shield 400 · giant 900
+ * โจมตี (ดาเมจต่อวินาที + ระเบิดเป็นวง): puncher 10 · shield 14 · gunner 24 · drone 22.5 วงกว้าง · giant 40 วงกว้าง
+ */
+export const UNIT_RATING: Record<UnitKind, { hp: number; atk: number }> = {
+  puncher: { hp: 1, atk: 1 },
+  shield: { hp: 4, atk: 2 },
+  gunner: { hp: 2, atk: 3 },
+  drone: { hp: 1, atk: 4 },
+  giant: { hp: 5, atk: 5 },
+};

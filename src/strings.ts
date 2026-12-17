@@ -1,4 +1,4 @@
-import type { UnitKind } from './config';
+import type { UnitClass, UnitKind } from './config';
 
 /** All text the player sees (English) */
 export const S = {
@@ -27,6 +27,8 @@ export const S = {
   soundOn: '🔊 Sound',
   soundOff: '🔇 Muted',
   fight: 'Fight!',
+  statHp: 'HP',
+  statAtk: 'ATK',
   clearAll: 'Clear all',
 
   win: 'Victory',
@@ -44,4 +46,10 @@ export const UNIT_TEXT: Record<UnitKind, { name: string; desc: string }> = {
   gunner: { name: 'Gunner', desc: 'Long range\nshoots drones' },
   drone: { name: 'Bomber', desc: 'Flies over\narea blast' },
   giant: { name: 'Giant', desc: 'Heavy smash\nknocks back' },
+};
+
+export const CLASS_TEXT: Record<UnitClass, string> = {
+  fighter: 'Fighter',
+  tank: 'Tank',
+  range: 'Long Range',
 };

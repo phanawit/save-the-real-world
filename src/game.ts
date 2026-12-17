@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL_D, CELL_W, LEVELS, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CARD_ORDER, CELL_D, CELL_W, LEVELS, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -22,7 +22,6 @@ export interface GameDeps {
   fx: Effects;
   units: UnitViews;
   sfx: Sfx;
-  thumbs: Record<string, string>;
 }
 
 function toState(id: number, kind: UnitKind, team: 0 | 1, x: number, y: number, z: number, facing: number): UnitState {
@@ -70,7 +69,7 @@ export class Game {
       onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
       onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.refreshPlace(); } },
       onMute: () => { this.sfx.setMuted(!this.sfx.muted); this.hud.setMuted(this.sfx.muted); },
-    }, d.thumbs);
+    });
 
     // ช่องที่เมาส์ชี้: สี่เหลี่ยมเต็มช่อง (เขียว = วางได้, แดง = วางไม่ได้)
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.45, depthTest: false });
@@ -271,7 +270,7 @@ export class Game {
   private onKey(e: KeyboardEvent): void {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
-    if (m) this.pickCard(Number(m[1]) - 1);
+    if (m) this.pickCard(UNIT_KINDS.indexOf(CARD_ORDER[Number(m[1]) - 1]));   // เลขบนการ์ดไล่ตามแถบคลาส
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -388,6 +387,7 @@ export class Game {
   private updateRing(): void {
     let show = false;
     let ghostAt: THREE.Vector3 | null = null;
+    let statsAt: { x: number; y: number } | null = null;
     if (this.phase === 'place' && this.selected && this.mouseInside) {
       const g = this.groundPoint();
       const cell = g ? cellAt(g.x, g.z) : null;
@@ -398,9 +398,15 @@ export class Game {
         const ok = this.canPlace(this.selected, g.x, g.z);
         this.ringMat.color.setHex(ok ? 0x40ff80 : 0xff4040);
         if (ok) ghostAt = new THREE.Vector3(at.x, 0, at.z);   // วางได้ช่องนี้: โชว์หุ่นจางๆ กลางช่อง
+        // ค่าพลังโชว์ชิดขอบขวาของช่อง
+        const p = new THREE.Vector3(at.x + CELL_W / 2 + 0.1, 0, at.z).project(this.cam.camera);
+        const r = this.dom.getBoundingClientRect();
+        statsAt = { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
       }
     }
     this.ring.visible = show;
+    if (statsAt && this.selected) this.hud.showStats(this.selected, statsAt.x, statsAt.y);
+    else this.hud.showStats(null);
     for (const [kind, m] of this.ghosts) m.root.visible = !!ghostAt && kind === this.selected;
     if (ghostAt && this.selected) {
       const m = this.ghost(this.selected);

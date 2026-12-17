@@ -1,6 +1,13 @@
 import './hud.css';
-import { UNITS, UNIT_KINDS, type UnitKind } from '../config';
-import { S, UNIT_TEXT } from '../strings';
+import { CARD_ORDER, UNITS, UNIT_CLASSES, UNIT_KINDS, UNIT_RATING, classOf, type UnitClass, type UnitKind } from '../config';
+import { CLASS_TEXT, S, UNIT_TEXT } from '../strings';
+
+const UI = import.meta.env.BASE_URL + 'ui/units/';
+const PORTRAIT: Record<UnitKind, string> = {
+  puncher: 'puncher.webp', shield: 'shield.webp', gunner: 'gunner.webp', drone: 'drone.webp', giant: 'giant.webp',
+};
+const CLASS_ICON: Record<UnitClass, string> = { fighter: 'class-fighter.png', tank: 'class-tank.png', range: 'class-range.png' };
+const STAT_MAX = 5;
 
 export interface HudHandlers {
   onStart(): void;
@@ -37,7 +44,13 @@ export class Hud {
   private tutorial: HTMLElement;
   private soundBtn: HTMLButtonElement;
   private build: HTMLElement;
-  private cards: HTMLElement[] = [];
+  private cards = new Map<UnitKind, HTMLElement>();
+  private tabs = new Map<UnitClass, HTMLElement>();
+  private curClass: UnitClass = 'fighter';
+  private lastSelected: UnitKind | null = null;
+  private stats: HTMLElement;
+  private statName: HTMLElement;
+  private statSegs: { hp: HTMLElement[]; atk: HTMLElement[] } = { hp: [], atk: [] };
   private fightBtn: HTMLButtonElement;
   private clearBtn: HTMLButtonElement;
   private titleEl: HTMLElement;
@@ -50,7 +63,7 @@ export class Hud {
   private endingTimer = 0;
   private loadingEl: HTMLElement;
 
-  constructor(parent: HTMLElement, h: HudHandlers, thumbs: Record<string, string>) {
+  constructor(parent: HTMLElement, h: HudHandlers) {
     this.root.id = 'hud';
     parent.appendChild(this.root);
 
@@ -71,20 +84,43 @@ export class Hud {
     this.fightBtn.addEventListener('click', () => h.onFight());
     this.clearBtn = el('button', 'clear', actions, S.clearAll);
     this.clearBtn.addEventListener('click', () => h.onClear());
+    // แท็บคลาส (แบบหมวดในเกมจัดทัพ) แล้วแถวหุ่นของคลาสที่เปิดอยู่
+    const classbar = el('div', 'classbar', this.build);
+    for (const cl of UNIT_CLASSES) {
+      const t = el('button', `tab ${cl.id}`, classbar);
+      const icon = el('img', '', t);
+      icon.src = UI + CLASS_ICON[cl.id];
+      icon.alt = '';
+      icon.draggable = false;
+      el('span', '', t, CLASS_TEXT[cl.id]);
+      t.addEventListener('click', () => this.setClass(cl.id));
+      this.tabs.set(cl.id, t);
+    }
     const cards = el('div', 'cards', this.build);
-    UNIT_KINDS.forEach((k, i) => {
-      const c = el('div', 'card', cards);
-      const img = el('img', '', c);
-      img.src = thumbs[k] ?? '';
+    CARD_ORDER.forEach((k, i) => {
+      const c = el('div', `card ${classOf(k)}`, cards);
+      const img = el('img', 'portrait', c);
+      img.src = UI + PORTRAIT[k];
       img.alt = '';
       img.draggable = false;
       el('div', 'key', c, String(i + 1));
       el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
-      el('div', 'desc', c, UNIT_TEXT[k].desc);
-      c.addEventListener('click', () => h.onCard(i));
-      this.cards.push(c);
+      c.addEventListener('click', () => h.onCard(UNIT_KINDS.indexOf(k)));
+      this.cards.set(k, c);
     });
+    this.setClass('fighter');
+
+    // ค่าพลังตอนชี้ช่อง: 2 แท่งแนวตั้ง แท่งละ 5 ขีด (เลือด / โจมตี)
+    this.stats = el('div', 'stats hidden', this.root);
+    this.statName = el('div', 'sname', this.stats);
+    const cols = el('div', 'scols', this.stats);
+    for (const key of ['hp', 'atk'] as const) {
+      const col = el('div', `scol ${key}`, cols);
+      const bar = el('div', 'sbar', col);
+      for (let i = 0; i < STAT_MAX; i++) this.statSegs[key].push(el('div', 'seg', bar));
+      el('div', 'slabel', col, key === 'hp' ? S.statHp : S.statAtk);
+    }
 
     // หน้าแรก
     this.titleEl = el('div', 'titlescreen hidden', this.root);
@@ -114,8 +150,22 @@ export class Hud {
     this.setMuted(false);
   }
 
-  setThumbs(thumbs: Record<string, string>): void {
-    this.cards.forEach((c, i) => { c.querySelector('img')!.src = thumbs[UNIT_KINDS[i]] ?? ''; });
+  /** เปิดแท็บคลาส: โชว์เฉพาะหุ่นในคลาสนั้น */
+  setClass(cl: UnitClass): void {
+    this.curClass = cl;
+    for (const [id, t] of this.tabs) t.classList.toggle('on', id === cl);
+    for (const [k, c] of this.cards) c.classList.toggle('hidden', classOf(k) !== this.curClass);
+  }
+
+  /** โชว์ค่าพลังของหุ่นที่เลือกไว้ข้างช่องที่เมาส์ชี้ (พิกัดหน้าจอ) · kind = null ซ่อน */
+  showStats(kind: UnitKind | null, x = 0, y = 0): void {
+    this.stats.classList.toggle('hidden', !kind);
+    if (!kind) return;
+    this.stats.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    this.statName.textContent = UNIT_TEXT[kind].name;
+    const r = UNIT_RATING[kind];
+    this.statSegs.hp.forEach((s, i) => s.classList.toggle('on', i < r.hp));
+    this.statSegs.atk.forEach((s, i) => s.classList.toggle('on', i < r.atk));
   }
 
   showLoading(on: boolean): void { this.loadingEl.classList.toggle('hidden', !on); }
@@ -192,10 +242,13 @@ export class Hud {
   showBuild(on: boolean): void { this.build.classList.toggle('hidden', !on); }
 
   updateBuild(b: BuildInfo): void {
-    UNIT_KINDS.forEach((k, i) => {
-      this.cards[i].classList.toggle('sel', b.selected === k);
-      this.cards[i].classList.toggle('poor', UNITS[k].cost > b.budgetLeft);
-    });
+    for (const [k, c] of this.cards) {
+      c.classList.toggle('sel', b.selected === k);
+      c.classList.toggle('poor', UNITS[k].cost > b.budgetLeft);
+    }
+    // เลือกหุ่นใหม่ (คลิกหรือกดปุ่มลัด) = เปิดแท็บคลาสของมันให้เห็น
+    if (b.selected && b.selected !== this.lastSelected) this.setClass(classOf(b.selected));
+    this.lastSelected = b.selected;
     this.fightBtn.disabled = !b.canFight;
     this.fightBtn.classList.toggle('ready', b.canFight);
     this.clearBtn.disabled = !b.hasPlaced;

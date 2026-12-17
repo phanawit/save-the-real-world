@@ -2,7 +2,6 @@ import '@fontsource/noto-sans-thai/400.css';
 import '@fontsource/noto-sans-thai/700.css';
 import '@fontsource/noto-sans-thai/800.css';
 import * as THREE from 'three';
-import { UNIT_KINDS } from './config';
 import { Game } from './game';
 import { Sfx } from './audio';
 import { S } from './strings';
@@ -10,7 +9,7 @@ import { CameraController } from './view/camera';
 import { City, loadCityModel } from './view/city';
 import { Effects } from './view/effects';
 import { UnitViews } from './view/units';
-import { loadUnitModels, renderThumbnails } from './view/models';
+import { loadUnitModels } from './view/models';
 
 declare global {
   interface Window { __game?: Game; __render?: () => void; __renderer?: THREE.WebGLRenderer }
@@ -41,9 +40,7 @@ async function main(): Promise<void> {
   const fx = new Effects(scene);
   const units = new UnitViews(scene, fx);
   const sfx = new Sfx();
-  const thumbs = renderThumbnails(UNIT_KINDS, renderer);
-  const game = new Game({ scene, dom: renderer.domElement, cam, city, fx, units, sfx, thumbs });
-  renderer.domElement.addEventListener('webglcontextrestored', () => game.hud.setThumbs(renderThumbnails(UNIT_KINDS, renderer)));
+  const game = new Game({ scene, dom: renderer.domElement, cam, city, fx, units, sfx });
 
   const resize = (): void => {
     renderer.setSize(window.innerWidth, window.innerHeight);
