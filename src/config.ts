@@ -16,12 +16,12 @@ export const UNITS: Record<UnitKind, UnitStats> = {
 };
 
 export const SIM = {
-  dt: 1 / 60, timeLimit: 45, arenaHalfWidth: 12, arenaHalfLength: 16, droneHeight: 6,
+  dt: 1 / 60, timeLimit: 45, arenaHalfWidth: 16, arenaHalfLength: 16, droneHeight: 6,
   bulletSpeed: 30, bombFallSpeed: 12, shieldBlockRadius: 1.0, gravity: 22,
   knockFriction: 6, getUpTime: 0.35, pushStrength: 6, retargetInterval: 0.4,
 };
 
-export const PLACE_ZONE = { minX: -11.2, maxX: 11.2, minZ: 2, maxZ: 15.2 };
+export const PLACE_ZONE = { minX: -15.2, maxX: 15.2, minZ: 2, maxZ: 15.2 };   // เต็มกรอบเส้นประของลาน (±15.5)
 
 export type Mood = 'day' | 'evening' | 'night';
 export interface EnemySpawn { kind: UnitKind; x: number; z: number }
