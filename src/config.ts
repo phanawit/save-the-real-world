@@ -23,6 +23,24 @@ export const SIM = {
 
 export const PLACE_ZONE = { minX: -15.2, maxX: 15.2, minZ: 2, maxZ: 15.2 };   // เต็มกรอบเส้นประของลาน (±15.5)
 
+/** ตารางวางหุ่น: แบ่งเขตวางเป็นช่อง วางได้ช่องละ 1 ตัว (แถว 0 = ใกล้ศัตรูที่สุด) */
+export const PLACE_GRID = { cols: 10, rows: 4 };
+export const CELL_W = (PLACE_ZONE.maxX - PLACE_ZONE.minX) / PLACE_GRID.cols;
+export const CELL_D = (PLACE_ZONE.maxZ - PLACE_ZONE.minZ) / PLACE_GRID.rows;
+
+export interface Cell { col: number; row: number }
+/** จุดกลางช่อง */
+export function cellCenter(col: number, row: number): { x: number; z: number } {
+  return { x: PLACE_ZONE.minX + (col + 0.5) * CELL_W, z: PLACE_ZONE.minZ + (row + 0.5) * CELL_D };
+}
+/** ช่องที่จุดนี้อยู่ นอกเขต = null */
+export function cellAt(x: number, z: number): Cell | null {
+  const col = Math.floor((x - PLACE_ZONE.minX) / CELL_W);
+  const row = Math.floor((z - PLACE_ZONE.minZ) / CELL_D);
+  if (col < 0 || col >= PLACE_GRID.cols || row < 0 || row >= PLACE_GRID.rows) return null;
+  return { col, row };
+}
+
 export type Mood = 'day' | 'evening' | 'night';
 export interface EnemySpawn { kind: UnitKind; x: number; z: number }
 export interface LevelDef { budget: number; enemies: EnemySpawn[]; mood: Mood }

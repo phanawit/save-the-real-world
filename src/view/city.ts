@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { SIM, PLACE_ZONE } from '../config';
+import { SIM, PLACE_ZONE, PLACE_GRID, CELL_W, CELL_D } from '../config';
 import { makeRng } from '../sim/battle';
 import { S } from '../strings';
 import {
@@ -1060,7 +1060,21 @@ export class City {
       new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: 0x9fdcff }),
     );
-    g.add(plane, edge);
+    // เส้นแบ่งช่องในตาราง
+    const grid: THREE.Vector3[] = [];
+    for (let c = 1; c < PLACE_GRID.cols; c++) {
+      const x = z.minX + c * CELL_W;
+      grid.push(new THREE.Vector3(x, 0.03, z.minZ), new THREE.Vector3(x, 0.03, z.maxZ));
+    }
+    for (let r = 1; r < PLACE_GRID.rows; r++) {
+      const zz = z.minZ + r * CELL_D;
+      grid.push(new THREE.Vector3(z.minX, 0.03, zz), new THREE.Vector3(z.maxX, 0.03, zz));
+    }
+    const lines = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(grid),
+      new THREE.LineBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.55 }),
+    );
+    g.add(plane, lines, edge);
     g.visible = false;
     this.root.add(g);
     return g;

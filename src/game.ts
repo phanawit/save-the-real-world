@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LEVELS, PLACE_ZONE, SIM, UNITS, UNIT_KINDS, type UnitKind } from './config';
+import { CELL_D, CELL_W, LEVELS, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -72,8 +72,9 @@ export class Game {
       onMute: () => { this.sfx.setMuted(!this.sfx.muted); this.hud.setMuted(this.sfx.muted); },
     }, d.thumbs);
 
-    this.ringMat = new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.9, depthTest: false });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), this.ringMat);
+    // ช่องที่เมาส์ชี้: สี่เหลี่ยมเต็มช่อง (เขียว = วางได้, แดง = วางไม่ได้)
+    this.ringMat = new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.45, depthTest: false });
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(CELL_W - 0.2, CELL_D - 0.2), this.ringMat);
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.06;
     this.ring.renderOrder = 10;
@@ -304,17 +305,18 @@ export class Game {
     return best;
   }
 
+  /** หุ่นที่วางอยู่ในช่องเดียวกับจุดนี้ */
+  private placedInCell(x: number, z: number): PlacedUnit | null {
+    const c = cellAt(x, z);
+    if (!c) return null;
+    return this.placed.find((p) => { const pc = cellAt(p.x, p.z); return !!pc && pc.col === c.col && pc.row === c.row; }) ?? null;
+  }
+
+  /** วางได้ไหม: ต้องอยู่ในตาราง ช่องว่าง และงบพอ (วางจริงที่กลางช่องเสมอ) */
   canPlace(kind: UnitKind, x: number, z: number): boolean {
-    const st = UNITS[kind];
-    const r = st.radius;
-    if (x - r < PLACE_ZONE.minX || x + r > PLACE_ZONE.maxX || z - r < PLACE_ZONE.minZ || z + r > PLACE_ZONE.maxZ) return false;
-    if (st.cost > this.budgetLeft()) return false;
-    for (const p of this.placed) {
-      const o = UNITS[p.kind];
-      if (o.flying !== st.flying) continue;
-      if (Math.hypot(p.x - x, p.z - z) < r + o.radius) return false;
-    }
-    return true;
+    if (!cellAt(x, z)) return false;
+    if (UNITS[kind].cost > this.budgetLeft()) return false;
+    return !this.placedInCell(x, z);
   }
 
   private onPointerDown(e: PointerEvent): void {
@@ -322,7 +324,7 @@ export class Game {
     this.onPointerMove(e);
     const g = this.groundPoint();
     if (!g) return;
-    const hit = this.hitPlaced();
+    const hit = this.hitPlaced() ?? this.placedInCell(g.x, g.z);   // คลิกที่ตัวหุ่นหรือช่องของมัน = เอาออก
     if (hit) {
       this.placed = this.placed.filter((p) => p !== hit);
       this.refreshPlace();
@@ -330,8 +332,10 @@ export class Game {
     }
     if (!this.selected) return;
     const kind = this.selected;
-        if (!this.canPlace(kind, g.x, g.z)) return;   // นอกเขต งบไม่พอ หรือทับตัวอื่น
-    this.placed.push({ id: this.nextId++, kind, x: g.x, z: g.z });
+    if (!this.canPlace(kind, g.x, g.z)) return;   // นอกตาราง งบไม่พอ หรือช่องมีหุ่นแล้ว
+    const cell = cellAt(g.x, g.z)!;
+    const at = cellCenter(cell.col, cell.row);
+    this.placed.push({ id: this.nextId++, kind, x: at.x, z: at.z });
     this.sfx.place();
     if (UNITS[kind].cost > this.budgetLeft()) this.selected = null;
     this.refreshPlace();
@@ -386,14 +390,14 @@ export class Game {
     let ghostAt: THREE.Vector3 | null = null;
     if (this.phase === 'place' && this.selected && this.mouseInside) {
       const g = this.groundPoint();
-      if (g && !this.hitPlaced()) {
+      const cell = g ? cellAt(g.x, g.z) : null;
+      if (g && cell && !this.hitPlaced()) {
         show = true;
-        const s = UNITS[this.selected].radius + 0.15;
-        this.ring.scale.set(s, s, 1);
-        this.ring.position.x = g.x; this.ring.position.z = g.z;
+        const at = cellCenter(cell.col, cell.row);
+        this.ring.position.x = at.x; this.ring.position.z = at.z;
         const ok = this.canPlace(this.selected, g.x, g.z);
         this.ringMat.color.setHex(ok ? 0x40ff80 : 0xff4040);
-        if (ok) ghostAt = g;   // วางได้ตรงนี้: โชว์หุ่นจางๆ
+        if (ok) ghostAt = new THREE.Vector3(at.x, 0, at.z);   // วางได้ช่องนี้: โชว์หุ่นจางๆ กลางช่อง
       }
     }
     this.ring.visible = show;

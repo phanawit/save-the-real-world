@@ -1,6 +1,6 @@
 // จำลองการสู้ทุกทีมที่เป็นไปได้ของแต่ละด่าน หลาย seed หลายแบบการวาง แล้วเช็กเป้าหมายสมดุลในสเปกข้อ 9
 // รัน: npm run balance   (ออกด้วย code 1 ถ้าไม่ผ่านเป้าหมาย)
-import { LEVELS, PLACE_ZONE, UNITS, UNIT_KINDS, type UnitKind } from '../src/config';
+import { LEVELS, PLACE_GRID, UNITS, UNIT_KINDS, cellCenter, type Cell, type UnitKind } from '../src/config';
 import { Battle, makeRng, type SpawnSpec } from '../src/sim/battle';
 
 const SEEDS = [1, 2, 3];
@@ -28,21 +28,44 @@ function teams(budget: number): Team[] {
   return out;
 }
 
-const Z = PLACE_ZONE;
-const clampX = (x: number): number => Math.max(Z.minX + 0.5, Math.min(Z.maxX - 0.5, x));
-function row(ks: Team, z: number, gap: number): SpawnSpec[] {
-  return ks.map((kind, i) => ({ kind, team: 0, x: clampX((i - (ks.length - 1) / 2) * gap), z }));
+// วางบนตาราง (ช่องละ 1 ตัว) เหมือนในเกม
+const COLS_CENTER_OUT = Array.from({ length: PLACE_GRID.cols }, (_, i) => i)
+  .sort((a, b) => Math.abs(a - (PLACE_GRID.cols - 1) / 2) - Math.abs(b - (PLACE_GRID.cols - 1) / 2) || a - b);
+const ALL_CELLS: Cell[] = [];
+for (let row = 0; row < PLACE_GRID.rows; row++) for (const col of COLS_CENTER_OUT) ALL_CELLS.push({ col, row });
+const key = (c: Cell): string => `${c.col},${c.row}`;
+
+/** วางหุ่นตามลำดับช่องที่ให้ ข้ามช่องที่ถูกใช้แล้ว */
+function fill(ks: Team, order: Cell[], used: Set<string>): SpawnSpec[] {
+  const out: SpawnSpec[] = [];
+  let i = 0;
+  for (const kind of ks) {
+    while (used.has(key(order[i]))) i++;
+    const c = order[i++];
+    used.add(key(c));
+    const p = cellCenter(c.col, c.row);
+    out.push({ kind, team: 0, x: p.x, z: p.z });
+  }
+  return out;
 }
 const MELEE = (k: UnitKind): boolean => k === 'puncher' || k === 'shield' || k === 'giant';
+const BACK_FIRST = [...ALL_CELLS].sort((a, b) => b.row - a.row);
+const MID = (PLACE_GRID.cols - 1) / 2;
+const BLOB = [...ALL_CELLS].sort((a, b) => Math.hypot(a.col - MID, (a.row - 1) * 1.2) - Math.hypot(b.col - MID, (b.row - 1) * 1.2));
 
-/** แบบการวาง: เรียงแถว / แบ่งหน้าหลัง / กระจุก / สุ่ม */
+/** แบบการวาง: เรียงแถวหน้า / แบ่งหน้าหลัง / กระจุกกลาง / สุ่มช่อง */
 const LAYOUTS: Record<string, (t: Team, seed: number) => SpawnSpec[]> = {
-  line: (t) => row(t, 4, 1.8),
-  roles: (t) => [...row(t.filter(MELEE), 3.5, 1.8), ...row(t.filter((k) => !MELEE(k)), 9, 1.8)],
-  cluster: (t) => t.map((kind, i) => ({ kind, team: 0, x: ((i % 4) - 1.5) * 1.3, z: 5 + Math.floor(i / 4) * 1.3 })),
+  line: (t) => fill(t, ALL_CELLS, new Set()),
+  roles: (t) => {
+    const used = new Set<string>();
+    return [...fill(t.filter(MELEE), ALL_CELLS, used), ...fill(t.filter((k) => !MELEE(k)), BACK_FIRST, used)];
+  },
+  cluster: (t) => fill(t, BLOB, new Set()),
   random: (t, seed) => {
     const r = makeRng(seed * 977);
-    return t.map((kind) => ({ kind, team: 0, x: Z.minX + 0.5 + r() * (Z.maxX - Z.minX - 1), z: Z.minZ + 0.5 + r() * (Z.maxZ - Z.minZ - 1) }));
+    const order = [...ALL_CELLS];
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    return fill(t, order, new Set());
   },
 };
 
