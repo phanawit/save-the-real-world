@@ -61,7 +61,7 @@ export const LEVELS: LevelDef[] = [
 
 // ---------- คลาสหุ่นและค่าพลังแบบขีด (ใช้ในแถบเลือกหุ่น) ----------
 export type UnitClass = 'fighter' | 'tank' | 'range';
-/** คลาสและหุ่นในแต่ละคลาส เรียงตามที่แสดงในแถบเลือก (ปุ่มลัด 1–5 ไล่ตามลำดับนี้) */
+/** คลาสและหุ่นในแต่ละคลาส เรียงตามที่แสดงในแถบเลือก */
 export const UNIT_CLASSES: { id: UnitClass; units: UnitKind[] }[] = [
   { id: 'fighter', units: ['puncher', 'giant'] },
   { id: 'tank', units: ['shield'] },

@@ -100,10 +100,6 @@
   border: 3px solid #2c3a58; background: #d7dbe2; transition: border-color 0.15s, box-shadow 0.15s;
 }
 #hud .card:hover .portrait { border-color: var(--cl); }
-#hud .card .key {
-  position: absolute; top: -9px; left: -6px; width: 28px; height: 28px; border-radius: 50%;
-  background: #e8eef8; color: #10182a; font-weight: 800; font-size: 16px; line-height: 28px;
-}
 #hud .card .price {
   position: absolute; top: -9px; right: -8px; height: 28px; padding: 0 8px; border-radius: 14px; white-space: nowrap;
   background: #ffd23f; color: #231a00; font-weight: 800; font-size: 15px; line-height: 28px;

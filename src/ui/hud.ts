@@ -119,13 +119,12 @@ export class Hud {
       this.tabs.set(cl.id, t);
     }
     const cards = el('div', 'cards', this.build);
-    CARD_ORDER.forEach((k, i) => {
+    CARD_ORDER.forEach((k) => {
       const c = el('div', `card ${classOf(k)}`, cards);
       const img = el('img', 'portrait', c);
       img.src = UI + PORTRAIT[k];
       img.alt = '';
       img.draggable = false;
-      el('div', 'key', c, String(i + 1));
       el('div', 'price', c, S.price(UNITS[k].cost));
       el('div', 'name', c, UNIT_TEXT[k].name);
       this.cardCount.set(k, el('div', 'ccount hidden', c));

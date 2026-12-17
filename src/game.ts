@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CARD_ORDER, CELL_D, CELL_W, LEVELS, PLACE_ZONE, BUFF_MIN, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { CELL_D, CELL_W, LEVELS, PLACE_ZONE, BUFF_MIN, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -265,7 +265,7 @@ export class Game {
     this.resetScene();
     this.battle = new Battle(spawns, Math.floor(Math.random() * 0x7fffffff));
     this.units.sync(this.battle.units);
-    this.units.setBuffed(this.battle.units.filter((u) => u.team === 0 && u.stats !== UNITS[u.kind]).map((u) => u.id));
+    this.units.setBuffed([]);   // ป้ายบัฟโชว์เฉพาะตอนจัดทีม
     this.acc = 0;
     this.phase = 'battle';
     this.city.showZone(false);
@@ -369,12 +369,9 @@ export class Game {
     this.updateHudPlace();
   }
 
-  /** ปุ่ม 1–5 เลือกการ์ด ใช้ e.code (ตำแหน่งปุ่ม) จึงใช้ได้ทั้งแป้นไทยและอังกฤษ รวมถึงปุ่มตัวเลขด้านขวา */
+  /** SPACE ข้ามคัตซีนเปิด (เลือกหุ่นด้วยการคลิกการ์ดเท่านั้น ไม่มีปุ่มลัดตัวเลข) */
   private onKey(e: KeyboardEvent): void {
-    if (e.code === 'Space' && this.phase === 'intro') { e.preventDefault(); this.skipIntro(); return; }
-    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-    const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
-    if (m) this.pickCard(UNIT_KINDS.indexOf(CARD_ORDER[Number(m[1]) - 1]));   // เลขบนการ์ดไล่ตามแถบคลาส
+    if (e.code === 'Space' && this.phase === 'intro') { e.preventDefault(); this.skipIntro(); }
   }
 
   private onPointerMove(e: PointerEvent): void {
