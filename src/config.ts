@@ -89,7 +89,7 @@ export interface BuffMul { damage: number; hp: number; interval: number }
 export const CLASS_BUFF: Record<UnitClass, BuffMul> = {
   fighter: { damage: 1.15, hp: 1, interval: 1 },     // ต่อยแรงขึ้น 15%
   tank: { damage: 1, hp: 1.15, interval: 1 },        // ถึกขึ้น 15%
-  range: { damage: 1.15, hp: 1, interval: 1 },       // ยิงแรงขึ้น 15% (ความเร็วยิงเท่าเดิม)
+  range: { damage: 1.15, hp: 1, interval: 1.15 },    // ยิงแรงขึ้น 15% แต่ช้าลง 15%
 };
 
 /** จำนวนหุ่นแต่ละชนิดในทีม */
