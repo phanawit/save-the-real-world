@@ -67,5 +67,5 @@ export function buffText(cl: UnitClass): string {
   const pct = (m: number): string => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
   if (cl === 'fighter') return `DMG ${pct(b.damage)}`;
   if (cl === 'tank') return `HP ${pct(b.hp)}`;
-  return `DMG ${pct(b.damage)} · slower`;
+  return `DMG ${pct(b.damage)}${b.interval > 1 ? ' · slower' : ''}`;
 }
