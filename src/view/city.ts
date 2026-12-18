@@ -143,6 +143,7 @@ export class City {
   private mainMap: THREE.Object3D | null = null;
   private bossMap: THREE.Object3D | null = null;
   private bossMapLoading: Promise<void> | null = null;
+  private bossBytes: Promise<ArrayBuffer | null> | null = null;
 
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
@@ -304,17 +305,39 @@ export class City {
     this.renderer.toneMappingExposure = L.exposure;
   }
 
-  /** โหลดแผนที่ด่านบอส (ครั้งเดียว ไฟล์ใหญ่: เริ่มโหลดตั้งแต่คลิปเปิดตัวบอส) */
+  /** ดาวน์โหลดไฟล์แผนที่บอสอย่างเดียว (ยังไม่ถอดรหัส จึงไม่ทำให้จอค้าง) */
+  prefetchBossMap(): void {
+    if (this.bossBytes) return;
+    this.bossBytes = fetch(import.meta.env.BASE_URL + BOSS_CITY_FILE)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .catch(() => null);
+  }
+
+  /**
+   * เตรียมแผนที่บอสให้พร้อมใช้ (ครั้งเดียว): รอไฟล์ แล้วถอดรหัสและส่ง texture ขึ้นการ์ดจอ
+   * ขั้นนี้หนัก ให้เรียกตอนมีจอ Loading ไม่ใช่ระหว่างคลิป
+   */
   loadBossMap(): Promise<void> {
     if (!this.bossMapLoading) {
       this.bossMapLoading = (async () => {
         try {
+          this.prefetchBossMap();
+          const buf = await this.bossBytes;
+          if (!buf) throw new Error('download failed');
           const loader = new GLTFLoader();
           loader.setMeshoptDecoder(MeshoptDecoder);
-          const gltf = await loader.loadAsync(import.meta.env.BASE_URL + BOSS_CITY_FILE);
+          const gltf = await loader.parseAsync(buf, import.meta.env.BASE_URL + 'models/');
           const model = gltf.scene;
           this.addCityModel(model);
           model.visible = false;
+          // ส่ง texture ขึ้นการ์ดจอตอนนี้เลย เฟรมแรกของด่านบอสจะได้ไม่กระตุก
+          model.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            for (const m of ([] as THREE.Material[]).concat(mesh.material)) {
+              for (const v of Object.values(m)) if ((v as THREE.Texture)?.isTexture) this.renderer.initTexture(v as THREE.Texture);
+            }
+          });
           this.bossMap = model;
         } catch (e) {
           console.warn('[city] โหลดแผนที่บอสไม่ได้ ใช้เมืองเดิม', e);

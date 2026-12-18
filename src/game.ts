@@ -77,6 +77,9 @@ export class Game {
   private introTimed = false;
   /** ฉากเปิดตัวบอส (หลังชนะด่านสุดท้าย) */
   private bossReveal: BossReveal | null = null;
+
+  /** คลิปปิดเต็มจอ: ไม่ต้องวาดฉาก 3D (ให้คลิปลื่น) */
+  get renderPaused(): boolean { return this.phase === 'boss' && !!this.bossReveal?.covering; }
   /** ฉากปิดท้ายที่กำลังเล่น / ที่รอเล่นเมื่อการต่อสู้จบ */
   finisher: Finisher | null = null;
   private pendingFinish: { killer: SimUnit; victim: SimUnit } | null = null;
@@ -241,6 +244,11 @@ export class Game {
   /** ฉากคนสั่ง AI แล้วไปหน้าวาง (ทีมว่าง) */
   startLevel(): void {
     if (LEVELS[this.levelIdx].boss) { void this.enterBossLevel(); return; }
+    // ด่านก่อนบอส: โหลดคลิปเปิดตัวบอสไว้ก่อน พอคลิปโหลดครบค่อยดาวน์โหลดแผนที่บอส (ไม่แย่งเน็ตกัน)
+    if (LEVELS[this.levelIdx + 1]?.boss) {
+      BossReveal.preload();
+      BossReveal.whenBuffered(() => this.city.prefetchBossMap());
+    }
     this.city.setBossMap(false);
     this.phase = 'cutscene';
     this.placed = [];
@@ -395,7 +403,7 @@ export class Game {
     this.phase = 'boss';
     this.hud.setTop(null); this.hud.showHelp(false);
     this.sfx.setDroneHum(0);
-    void this.city.loadBossMap();   // โหลดแผนที่บอสระหว่างดูคลิป
+    BossReveal.whenBuffered(() => this.city.prefetchBossMap());   // ดาวน์โหลดแผนที่หลังคลิปโหลดครบ (ถอดรหัสตอนจบคลิป)
     this.bossReveal = new BossReveal(document.body, this.sfx.muted, () => {
       this.bossReveal = null;
       this.levelIdx = BOSS_LEVEL;

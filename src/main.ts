@@ -57,7 +57,9 @@ async function main(): Promise<void> {
   const clock = new THREE.Clock();
   const loop = (): void => {
     requestAnimationFrame(loop);
-    game.update(Math.min(clock.getDelta(), 0.1));
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if (game.renderPaused) return;   // คลิปเปิดตัวบอสปิดเต็มจอ: พักการวาด 3D ให้คลิปลื่น
+    game.update(dt);
     render();
   };
   loop();
