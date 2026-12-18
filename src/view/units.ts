@@ -154,7 +154,7 @@ export class UnitViews {
   /** แรงสปริงเอียงตามทิศโดนตี */
   onHit(id: number): void {
     const v = this.views.get(id);
-    if (!v || v.dead) return;
+    if (!v || v.dead || v.kind === 'boss') return;   // บอสยืนนิ่ง ไม่เอนตามแรงตี
     const s = v.state;
     const imp = v.kind === 'giant' || v.kind === 'drone' ? 1.5 : 5;
     const len = Math.hypot(s.hitDirX, s.hitDirZ) || 1;
