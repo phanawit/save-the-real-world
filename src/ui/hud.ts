@@ -77,6 +77,8 @@ export class Hud {
   private cineSkip: HTMLElement;
   private flashEl: HTMLElement;
   private finishEl: HTMLElement;
+  private subtitleEl!: HTMLElement;
+  private subtitleText = '';
 
   constructor(parent: HTMLElement, h: HudHandlers) {
     this.root.id = 'hud';
@@ -204,6 +206,7 @@ export class Hud {
     el('span', '', this.cineSkip, S.skip);
     this.flashEl = el('div', 'screenflash', this.root);
     this.finishEl = el('div', 'finish hidden', this.root);
+    this.subtitleEl = el('div', 'subtitle', this.root);
     this.setMuted(false);
   }
 
@@ -237,6 +240,15 @@ export class Hud {
   showCinematic(on: boolean, skipHint = false): void {
     this.cine.classList.toggle('on', on);
     this.cineSkip.classList.toggle('hidden', !(on && skipHint));
+  }
+
+  /** ซับไตเติลล่างจอ · null = ซ่อน */
+  setSubtitle(text: string | null): void {
+    const t = text ?? '';
+    if (t === this.subtitleText) return;
+    this.subtitleText = t;
+    this.subtitleEl.classList.toggle('on', !!t);
+    if (t) this.subtitleEl.textContent = t;
   }
 
   /** จอวาบ (สี, มิลลิวินาที) */

@@ -8,7 +8,7 @@ import type { UnitState, UnitViews } from './view/units';
 import type { Sfx } from './audio';
 import { Hud } from './ui/hud';
 import { createUnitModel, type UnitModel } from './view/models';
-import { S } from './strings';
+import { INTRO_SUBTITLES, S } from './strings';
 import { INTRO_SHOTS, ShotPlayer } from './view/cinematic';
 import { Finisher } from './view/finisher';
 import { BossReveal } from './ui/bossReveal';
@@ -498,6 +498,12 @@ export class Game {
       const vt = this.introTimed ? this.sfx.voiceTime() : null;
       if (vt !== null) { this.intro.setTime(vt); this.intro.update(0, this.cam.camera); }
       else this.intro.update(dt, this.cam.camera);
+      // ซับไตเติลตามเวลาเสียงพากย์
+      const vtime = this.sfx.voiceTime();
+      const line = vtime === null ? null : INTRO_SUBTITLES.find(([a, b]) => vtime >= a && vtime < b);
+      this.hud.setSubtitle(line ? line[2] : null);
+    } else {
+      this.hud.setSubtitle(null);
     }
     if (this.phase === 'battle' && this.battle) this.stepBattle(dt);
     if (this.battle) this.fx.syncProjectiles(this.battle.projectiles);

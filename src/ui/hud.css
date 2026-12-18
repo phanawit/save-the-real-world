@@ -315,3 +315,13 @@
   background: rgba(8, 12, 22, 0.8); color: #fff; font-size: 16px; font-weight: 700;
 }
 #hud .home:hover { background: rgba(30, 40, 60, 0.9); }
+
+/* ---------- ซับไตเติลเสียงพากย์ (เหนือแถบดำล่าง) ---------- */
+#hud .subtitle {
+  position: absolute; left: 50%; bottom: calc(11vh + 18px); z-index: 32; transform: translateX(-50%);
+  max-width: min(86vw, 1000px); padding: 6px 16px; border-radius: 8px; text-align: center; pointer-events: none;
+  font-size: clamp(18px, 2.2vw, 28px); font-weight: 700; line-height: 1.35; color: #fff;
+  background: rgba(0, 0, 0, 0.45); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+  opacity: 0; transition: opacity 0.2s ease;
+}
+#hud .subtitle.on { opacity: 1; }
