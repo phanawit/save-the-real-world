@@ -337,3 +337,8 @@
   border: 2px solid #5a1018; box-shadow: 0 0 14px rgba(255, 40, 40, 0.45);
 }
 #hud .bossbar .bfill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff6b5a, #c4141c); transition: width 0.25s ease-out; }
+/* รอคลิปโหลด: จอดำมีคำว่า Loading (ซ่อนคลิปไว้ก่อน) */
+.bossreveal.wait { opacity: 1; }
+.bossreveal .bwait { position: absolute; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, 0.85); }
+.bossreveal.on .bwait { display: none; }
+.bossreveal:not(.on) video { visibility: hidden; }

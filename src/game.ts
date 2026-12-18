@@ -153,6 +153,7 @@ export class Game {
 
   goTitle(): void {
     this.sfx.playTitleMusic();
+    window.setTimeout(() => BossReveal.preload(), 4000);   // โหลดคลิปบอสไว้ล่วงหน้า (ปุ่ม Boss / ด่าน 3)
     this.phase = 'title';
     this.levelIdx = 0;
     this.placed = [];

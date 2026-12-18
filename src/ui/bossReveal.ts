@@ -8,8 +8,8 @@ const MUSIC = 'sfx/boss-music.mp3';
 /** เริ่มเพลงที่วินาทีนี้ (2 วินาทีแรกไม่ค่อยมีอะไร) */
 const MUSIC_START = 2;
 const MUSIC_VOL = 0.8;
-/** รอโหลดไม่เกินนี้ (มิลลิวินาที) แล้วเล่นเลย */
-const LOAD_TIMEOUT = 8000;
+/** รอคลิปโหลดครบไม่เกินนี้ (มิลลิวินาที) แล้วเล่นเลย (เน็ตช้ามาก) */
+const LOAD_TIMEOUT = 30000;
 
 let preVideo: HTMLVideoElement | null = null;
 let preMusic: HTMLAudioElement | null = null;
@@ -18,10 +18,15 @@ let fullyBuffered = false;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement('video');
-  v.src = import.meta.env.BASE_URL + VIDEO;
   v.muted = true;          // คลิปไม่มีเสียงของตัวเอง ใช้เพลงแทน
   v.playsInline = true;
   v.preload = 'auto';
+  // โหลดทั้งไฟล์เองแล้วเล่นจากหน่วยความจำ: เบราว์เซอร์มักโหลดวิดีโอแค่บางส่วนแล้วหยุด ทำให้เล่นแล้วสะดุด
+  const url = import.meta.env.BASE_URL + VIDEO;
+  fetch(url)
+    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => { v.src = URL.createObjectURL(b); v.load(); })
+    .catch(() => { v.src = url; v.load(); });   // โหลดเองไม่ได้: ให้เบราว์เซอร์สตรีมแทน
   // โหลดครบทั้งคลิปแล้ว: แจ้งคนที่รอ (เกมจะเริ่มโหลดแผนที่บอส)
   const check = (): void => {
     if (fullyBuffered || !v.duration || !v.buffered.length) return;
@@ -30,8 +35,9 @@ function makeVideo(): HTMLVideoElement {
       for (const f of bufferedListeners.splice(0)) f();
     }
   };
-  v.addEventListener('progress', check);
-  v.addEventListener('canplaythrough', check);
+  for (const ev of ['progress', 'canplaythrough', 'loadedmetadata', 'suspend', 'loadeddata']) v.addEventListener(ev, check);
+  // บางเบราว์เซอร์ไม่ยิง progress อีกหลังโหลดเสร็จ: เช็กซ้ำเป็นระยะจนครบ
+  const poll = window.setInterval(() => { check(); if (fullyBuffered) clearInterval(poll); }, 300);
   v.addEventListener('error', () => { fullyBuffered = true; for (const f of bufferedListeners.splice(0)) f(); });
   return v;
 }
@@ -45,7 +51,7 @@ function makeMusic(): HTMLAudioElement {
 export class BossReveal {
   /** เริ่มโหลดคลิปและเพลงล่วงหน้า (เรียกตอนเริ่มด่าน 3) */
   static preload(): void {
-    if (!preVideo) { preVideo = makeVideo(); preVideo.load(); }
+    if (!preVideo) preVideo = makeVideo();
     if (!preMusic) { preMusic = makeMusic(); preMusic.load(); }
   }
 
@@ -70,11 +76,16 @@ export class BossReveal {
     this.root = document.createElement('div');
     this.root.className = 'bossreveal';
     this.root.appendChild(this.video);
+    const wait = document.createElement('div');
+    wait.className = 'bwait';
+    wait.textContent = S.loading;
+    this.root.appendChild(wait);
     const skip = document.createElement('div');
     skip.className = 'skip';
     skip.innerHTML = `<span class="keycap">${S.skipKey}</span><span>${S.skip}</span>`;
     this.root.appendChild(skip);
     parent.appendChild(this.root);
+    window.setTimeout(() => this.root.classList.add('wait'), 30);   // จอดำ + Loading ระหว่างรอคลิปโหลดครบ
 
     this.music.volume = MUSIC_VOL;
     this.music.muted = muted;
@@ -83,7 +94,7 @@ export class BossReveal {
     void this.start();
   }
 
-  /** รอคลิปและเพลงพร้อม แล้วเริ่มพร้อมกัน */
+  /** รอคลิปโหลดครบทั้งไฟล์ (ไม่งั้นจะสะดุดกลางคลิป) และเพลงพร้อม แล้วเริ่มพร้อมกัน */
   private async start(): Promise<void> {
     const ready = (el: HTMLMediaElement): Promise<void> => new Promise((res) => {
       if (el.readyState >= 4) return res();
@@ -91,7 +102,7 @@ export class BossReveal {
       el.addEventListener('error', () => res(), { once: true });
     });
     await Promise.race([
-      Promise.all([ready(this.video), ready(this.music)]),
+      Promise.all([new Promise<void>((r) => BossReveal.whenBuffered(r)), ready(this.music)]),
       new Promise((r) => setTimeout(r, LOAD_TIMEOUT)),
     ]);
     if (this.done) return;
