@@ -112,7 +112,7 @@ for (let li = 0; li < LEVELS.length; li++) {
 
   console.log(`\n=== ด่าน ${li + 1} (งบ ${LEVELS[li].budget}) — ${res.length} ทีม, ชนะเกิน ${pct(WIN_GOAL)}: ${winners.length} ทีม, อัตราชนะเฉลี่ย ${pct(avg)}`);
   // --verbose: แสดงทุกทีมที่ชนะเกินเป้า (ไม่ใช่แค่ 8 อันดับแรก)
-  const shown = process.argv.includes('--verbose') ? res.filter((r) => r.win > WIN_GOAL) : res.slice(0, 8);
+  const shown = process.argv.includes('--all') ? res : process.argv.includes('--verbose') ? res.filter((r) => r.win > WIN_GOAL) : res.slice(0, 8);
   for (const r of shown) console.log(`  ${pct(r.win).padStart(4)}  ${label(r.team)}`);
   if (res.length > 8) console.log(`  ... แย่สุด: ${pct(res[res.length - 1].win)} ${label(res[res.length - 1].team)}`);
 

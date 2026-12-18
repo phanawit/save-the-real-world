@@ -49,6 +49,30 @@ interface SpawnOpts {
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** คมดาบรูปพระจันทร์เสี้ยว: หนากลาง บางปลาย · flat = นอนราบ (ฟันแนวนอน) ไม่งั้นตั้งขึ้น (ฟันแนวตั้ง) · กึ่งกลางชี้ +X */
+function crescentGeo(theta: number, w: number, flat: boolean): THREE.BufferGeometry {
+  const N = 48, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, a = -theta / 2 + theta * t;
+    const ri = 1 - w * Math.sin(Math.PI * t);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    if (flat) pos.push(ca * ri, 0, -sa * ri, ca, 0, -sa);
+    else pos.push(ca * ri, sa * ri, 0, ca, sa, 0);
+    if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** ชิ้นคมดาบ/รอยแผลที่ขยับเอง (ไม่ใช่อนุภาคทั่วไป) */
+interface Blade {
+  mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; on: boolean; age: number; life: number;
+  /** หมุนรอบแกนตั้งจาก rot0 ไป rot1 · เลื่อนจาก p0 ไป p1 · ขยายจาก s0 ไป s1 */
+  rot0: number; rot1: number; p0: THREE.Vector3; p1: THREE.Vector3; s0: THREE.Vector3; s1: THREE.Vector3; alpha: number;
+}
+
 /**
  * เอฟเฟกต์การ์ตูน: กระสุน ระเบิด ควัน ประกาย กระดาษสี
  * อนุภาคทั้งหมดมาจาก pool 420 ตัวที่สร้างไว้ตั้งแต่ต้น ไม่สร้างใหม่ระหว่างเล่น
@@ -66,6 +90,10 @@ export class Effects {
   private geoChunk = new THREE.BoxGeometry(1, 1, 1);
   private geoShard = new THREE.TetrahedronGeometry(1, 0);
   private geoThinRing = new THREE.RingGeometry(0.93, 1, 48);
+  private geoSweep = crescentGeo(Math.PI * 0.78, 0.55, true);
+  private geoCleave = crescentGeo(Math.PI * 0.9, 0.5, false);
+  private geoScar = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  private blades: Blade[] = [];
 
   private bulletGeo = new THREE.CapsuleGeometry(0.07, 0.16, 3, 6);
   private bulletMats: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] = [
@@ -280,9 +308,9 @@ export class Effects {
   // เอฟเฟกต์ฉากปิดท้าย (ใหญ่ เรืองแสง)
 
   /** แสงวาบทรงกลมขยายเร็ว */
-  flash(x: number, y: number, z: number, color: number, size: number, life = 0.25): void {
-    this.spawn(this.geoPuff, color, x, y, z, life, size * 0.2, size, { alpha: 1, add: true });
-    this.spawn(this.geoPuff, 0xffffff, x, y, z, life * 0.6, size * 0.1, size * 0.5, { alpha: 1, add: true });
+  flash(x: number, y: number, z: number, color: number, size: number, life = 0.25, core = true): void {
+    this.spawn(this.geoPuff, color, x, y, z, life, size * 0.2, size, { alpha: core ? 1 : 0.55, add: true });
+    if (core) this.spawn(this.geoPuff, 0xffffff, x, y, z, life * 0.6, size * 0.1, size * 0.5, { alpha: 1, add: true });
   }
 
   /** ประกายไฟกระจาย */
@@ -371,7 +399,111 @@ export class Effects {
     this.spawn(this.geoPuff, color, x, y, z, life, size, size * 0.2, { alpha: 0.85, add });
   }
 
+  // ---------------------------------------------------------------------------
+  // VFX ท่าบอส (แดง เรืองแสง)
+
+  private blade(geo: THREE.BufferGeometry, color: number, life: number, alpha: number,
+    rot0: number, rot1: number, p0: THREE.Vector3, p1: THREE.Vector3, s0: THREE.Vector3, s1: THREE.Vector3, order = 8): void {
+    let b = this.blades.find((x) => !x.on);
+    if (!b) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      b = { mesh, mat, on: false, age: 0, life: 1, rot0: 0, rot1: 0, p0: new THREE.Vector3(), p1: new THREE.Vector3(), s0: new THREE.Vector3(), s1: new THREE.Vector3(), alpha: 1 };
+      this.blades.push(b);
+    }
+    b.mesh.geometry = geo;
+    b.mesh.renderOrder = order;
+    b.mat.color.setHex(color);
+    b.on = true; b.age = 0; b.life = life; b.alpha = alpha;
+    b.rot0 = rot0; b.rot1 = rot1;
+    b.p0.copy(p0); b.p1.copy(p1); b.s0.copy(s0); b.s1.copy(s1);
+    b.mesh.visible = true;
+    this.applyBlade(b, 0);
+  }
+
+  private applyBlade(b: Blade, k: number): void {
+    const e = 1 - (1 - k) * (1 - k);
+    b.mesh.position.lerpVectors(b.p0, b.p1, e);
+    b.mesh.scale.lerpVectors(b.s0, b.s1, e);
+    b.mesh.rotation.set(0, b.rot0 + (b.rot1 - b.rot0) * e, 0);
+    b.mat.opacity = b.alpha * (k < 0.15 ? k / 0.15 : 1 - Math.pow((k - 0.15) / 0.85, 1.6));
+  }
+
+  /** ฟันแนวนอน: คมดาบวงโค้งกวาดหน้าบอส + ประกายแดงกระเด็นออก + คลื่นพื้น */
+  bossSweep(x: number, y: number, z: number, dirX: number, dirZ: number, radius: number): void {
+    const face = Math.atan2(-dirZ, dirX);
+    const c = new THREE.Vector3(x, y, z);
+    const layers: [number, number, number, number][] = [   // สี, ความหนา(ขนาด), ความสว่าง, ช้าเร็ว
+      [0x8a0008, 1.18, 1, 0.5], [0xff1a1a, 1.05, 1, 0.42], [0xff5a3a, 0.97, 0.8, 0.36], [0xffb0a0, 0.92, 0.45, 0.28],
+    ];
+    for (const [col, k, a, life] of layers) {
+      this.blade(this.geoSweep, col, life, a, face + 1.0, face - 0.9, c, c, new THREE.Vector3(radius * 0.55 * k, 1, radius * 0.55 * k), new THREE.Vector3(radius * k, 1, radius * k));
+    }
+    // ประกายตามแนวโค้ง
+    for (let i = 0; i < 46; i++) {
+      const a = face + (Math.random() - 0.5) * 2.4, r = radius * (0.6 + Math.random() * 0.5);
+      const ox = Math.cos(a) * r, oz = -Math.sin(a) * r, sp = 6 + Math.random() * 9;
+      this.spawn(this.geoStar, Math.random() < 0.3 ? 0xffffff : Math.random() < 0.5 ? 0xff2a1a : 0xff8a3a, x + ox, y + (Math.random() - 0.5) * 0.6, z + oz, 0.4 + Math.random() * 0.4, 0.12, 0.02,
+        { vx: (ox / r) * sp, vy: 1 + Math.random() * 3, vz: (oz / r) * sp, gravity: 10, drag: 2, spin: 20, add: true });
+    }
+    this.shockwave(x, 0.08, z, radius * 1.35, 0xff2a1a, 0.5);
+    this.shockwave(x, 0.1, z, radius * 0.9, 0xffffff, 0.35);
+    this.flash(x + dirX * radius * 0.6, y, z + dirZ * radius * 0.6, 0xff1a0a, radius * 0.35, 0.14, false);
+    this.dust(x + dirX * 1.5, z + dirZ * 1.5);
+  }
+
+  /** ฟันแนวตั้ง: คลื่นดาบแดงพุ่งไปข้างหน้า ทิ้งรอยแผลเรืองแดงบนพื้น พื้นแตกตามแนว */
+  bossCleave(x: number, z: number, dirX: number, dirZ: number, length: number): void {
+    const face = Math.atan2(-dirZ, dirX);
+    const p0 = new THREE.Vector3(x + dirX * 1.2, 0, z + dirZ * 1.2);
+    const p1 = new THREE.Vector3(x + dirX * length, 0, z + dirZ * length);
+    const layers: [number, number, number, number][] = [
+      [0x8a0008, 1.2, 1, 0.5], [0xff1a1a, 1.05, 1, 0.45], [0xff7a4a, 0.92, 0.9, 0.4], [0xfff0e8, 0.85, 1, 0.34],
+    ];
+    for (const [col, k, a, life] of layers) {
+      this.blade(this.geoCleave, col, life, a, face, face, p0, p1, new THREE.Vector3(1.2 * k, 2.6 * k, 1), new THREE.Vector3(1.8 * k, 4.2 * k, 1));
+    }
+    // รอยแผลเรืองแดงบนพื้นตามแนว (ค้างแล้วค่อยจาง)
+    const mid = new THREE.Vector3((p0.x + p1.x) / 2, 0.06, (p0.z + p1.z) / 2), len = length - 1.2;
+    this.blade(this.geoScar, 0xff1a0a, 1.6, 0.9, face, face, mid, mid, new THREE.Vector3(len * 0.3, 1, 0.5), new THREE.Vector3(len, 1, 0.35), 3);
+    this.blade(this.geoScar, 0xffd0a0, 0.7, 0.8, face, face, mid, mid, new THREE.Vector3(len * 0.3, 1, 0.16), new THREE.Vector3(len, 1, 0.1), 4);
+    // พื้นระเบิดตามแนว: ประกาย เศษหิน ฝุ่น
+    for (let i = 1; i <= 6; i++) {
+      const t = i / 6, px = x + dirX * (1.2 + (length - 1.2) * t), pz = z + dirZ * (1.2 + (length - 1.2) * t);
+      this.sparks(px, 0.3, pz, 8, 7, 0xff3a2a);
+      this.debris(px, 0.2, pz, 4, 3.5, 0x6a5a50, dirX * 0.4, dirZ * 0.4);
+      this.crack(px, pz, 0.8);
+    }
+    this.flash(p0.x, 2.2, p0.z, 0xff1a0a, 1.3, 0.15, false);
+    this.shockwave(p0.x, 2, p0.z, 2.4, 0xff4a3a, 0.35, dirX, dirZ);
+  }
+
+  /** หมัดบอส: แสงแดงวาบ วงคลื่นซ้อนพุ่งไปข้างหน้า ประกายเป็นกรวย */
+  bossPunch(x: number, y: number, z: number, dirX: number, dirZ: number): void {
+    this.flash(x, y, z, 0xff1a0a, 0.8, 0.12, false);
+    for (let i = 0; i < 3; i++) {
+      const d = 0.3 + i * 0.55;
+      this.shockwave(x + dirX * d, y, z + dirZ * d, 1.0 + i * 0.6, i === 0 ? 0xffffff : 0xff2a1a, 0.3 + i * 0.06, dirX, dirZ);
+    }
+    for (let i = 0; i < 26; i++) {
+      const sp = 7 + Math.random() * 8, a = (Math.random() - 0.5) * 1.2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const vx = dirX * ca - dirZ * sa, vz = dirZ * ca + dirX * sa;
+      this.spawn(this.geoStar, Math.random() < 0.35 ? 0xffffff : 0xff3a1a, x, y, z, 0.35 + Math.random() * 0.3, 0.12, 0.02,
+        { vx: vx * sp, vy: (Math.random() - 0.3) * 4, vz: vz * sp, gravity: 8, drag: 2, spin: 20, add: true });
+    }
+    this.dust(x, z);
+  }
+
   update(dt: number): void {
+    for (const b of this.blades) {
+      if (!b.on) continue;
+      b.age += dt;
+      if (b.age >= b.life) { b.on = false; b.mesh.visible = false; continue; }
+      this.applyBlade(b, b.age / b.life);
+    }
     for (const p of this.pool) {
       if (!p.active) continue;
       p.age += dt;
@@ -408,6 +540,7 @@ export class Effects {
   }
 
   clear(): void {
+    for (const b of this.blades) { b.on = false; b.mesh.visible = false; }
     for (const p of this.pool) {
       p.active = false;
       p.mesh.visible = false;

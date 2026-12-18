@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
-import type { UnitKind } from '../config';
+import { BOSS_MOVES, type UnitKind } from '../config';
 import type { Team } from '../sim/battle';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -142,15 +142,94 @@ const HOLD_RELEASE = 1.2;
 export interface UnitAnim {
   /** moving = กำลังเดิน · active = false ตอนตาย/เต้น (ค้างท่าไว้) */
   update(dt: number, moving: boolean, active: boolean): void;
-  attack(): void;
+  /** move = ท่าของบอส (หุ่นอื่นไม่ต้องใส่) */
+  attack(move?: string): void;
   /** เล่นท่าตายจากไฟล์ (ค้างท่าสุดท้าย) · false = ไฟล์ไม่มีท่าตาย ใช้ท่าล้มแบบเดิม */
   die(): boolean;
   /** เล่นท่าตายย้อนกลับจนยืนขึ้น ใช้เวลา seconds วินาที (หุ่นฝั่งเราลุกขึ้นฉลอง) */
   revive(seconds: number): void;
 }
 
+/**
+ * บอส: 3 ท่าในไฟล์ (หมัด / ฟันแนวนอน / ฟันแนวตั้ง) · hit = จังหวะกระทบในคลิป (วัดจากความเร็วมือ)
+ * windup ต้องตรงกับ BOSS_MOVES ใน config: เริ่มเล่นก่อนจังหวะกระทบ windup วินาที (คิดความเร็วเล่นแล้ว)
+ */
+const BOSS_CLIPS: Record<string, { re: RegExp; hit: number; speed: number; windup: number }> = {
+  punch: { re: /punch/i, hit: 0.5, speed: 1.0, windup: BOSS_MOVES.punch.windup },
+  sweep: { re: /horizontal|sweep/i, hit: 1.05, speed: 1.4, windup: BOSS_MOVES.sweep.windup },
+  cleave: { re: /thrust|heavy step/i, hit: 1.07, speed: 1.3, windup: BOSS_MOVES.cleave.windup },
+};
+
+/** ท่าบอส: เดินวนตอนเคลื่อนที่ · ออกท่าตามชื่อท่า แล้วกลับท่าเดิน · ตายใช้ท่าตายแบบหุ่นอื่น (ถ้ามี) */
+function makeBossAnim(root: THREE.Object3D, clips: THREE.AnimationClip[]): UnitAnim {
+  const mixer = new THREE.AnimationMixer(root);
+  const walkClip = clips.find((c) => /walk/i.test(c.name));
+  const deathClip = clips.find((c) => /death|die/i.test(c.name));
+  const walk = walkClip ? mixer.clipAction(walkClip) : null;
+  const death = deathClip ? mixer.clipAction(deathClip) : null;
+  const moves = new Map<string, { act: THREE.AnimationAction; cfg: (typeof BOSS_CLIPS)[string] }>();
+  for (const [name, cfg] of Object.entries(BOSS_CLIPS)) {
+    const c = clips.find((x) => cfg.re.test(x.name));
+    if (!c) continue;
+    const act = mixer.clipAction(c);
+    act.setLoop(THREE.LoopOnce, 1);
+    act.clampWhenFinished = true;
+    moves.set(name, { act, cfg });
+  }
+  if (death) { death.setLoop(THREE.LoopOnce, 1); death.clampWhenFinished = true; }
+  if (walk) { walk.play(); walk.timeScale = 0; walk.time = 0; }
+  mixer.update(0);
+  let cur: THREE.AnimationAction | null = null;
+  let left = 0;
+  let wasMoving = false;
+  let dying = false;
+  const back = (moving: boolean): void => {
+    if (!walk || !cur) return;
+    walk.reset(); walk.time = 0; walk.timeScale = moving ? 1 : 0; walk.play();
+    walk.crossFadeFrom(cur, 0.25, false);
+    cur = null;
+  };
+  return {
+    attack(move) {
+      const m = moves.get(move ?? 'punch') ?? moves.values().next().value;
+      if (!m) return;
+      const start = Math.max(0, m.cfg.hit - m.cfg.windup * m.cfg.speed);
+      const prev = cur ?? walk;
+      m.act.reset();
+      m.act.time = start;
+      m.act.timeScale = m.cfg.speed;
+      m.act.setEffectiveWeight(1);
+      m.act.play();
+      if (prev && prev !== m.act) m.act.crossFadeFrom(prev, 0.1, false);
+      cur = m.act;
+      left = m.cfg.windup + 0.55;   // ท่าจบหลังกระทบอีกนิด แล้วกลับท่าเดิน
+    },
+    die() {
+      if (!death) return false;
+      dying = true;
+      death.reset(); death.play();
+      const prev = cur ?? walk;
+      if (prev) death.crossFadeFrom(prev, 0.15, false);
+      return true;
+    },
+    revive() { /* บอสเป็นศัตรู ไม่ลุกขึ้นฉลอง */ },
+    update(dt, moving, active) {
+      if (dying) { mixer.update(dt); return; }
+      if (!active) return;
+      if (cur) { left -= dt; if (left <= 0) back(moving); }
+      else if (walk) {
+        if (moving && !wasMoving) walk.timeScale = 1;
+        if (!moving && wasMoving) { walk.timeScale = 0; walk.time = 0; }
+      }
+      wasMoving = moving;
+      mixer.update(dt);
+    },
+  };
+}
+
 function makeAnim(kind: UnitKind, root: THREE.Object3D, clips: THREE.AnimationClip[]): UnitAnim | undefined {
   if (!clips.length) return undefined;
+  if (kind === 'boss') return makeBossAnim(root, clips);
   const deathClip = clips.find((c) => /death|die/i.test(c.name));
   const walkClip = clips.find((c) => c !== deathClip && /walk|run/i.test(c.name));
   const atkClip = clips.find((c) => c !== walkClip && c !== deathClip);

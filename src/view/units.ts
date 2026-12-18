@@ -9,6 +9,8 @@ export interface UnitState {       // SimUnit ใช้แทนได้ตร�
   id: number; kind: UnitKind; team: Team; x: number; y: number; z: number; facing: number;
   hp: number; maxHp: number; alive: boolean; moving: boolean; airborne: boolean;
   sinceAttack: number; sinceHit: number; hitDirX: number; hitDirZ: number; everHit: boolean;
+  /** บอส: ท่าที่กำลังออก */
+  move?: string;
 }
 
 export interface UnitFx {
@@ -456,12 +458,12 @@ export class UnitViews {
       }
 
       // กะพริบขาวตอนโดนตี
-      this.setFlash(v, s.sinceHit >= 0 && s.sinceHit < 0.1);
+      this.setFlash(v, v.kind !== 'boss' && s.sinceHit >= 0 && s.sinceHit < 0.1);   // บอสโดนยิงตลอด ไม่กะพริบขาว
     } else {
       rotorsOn = rotorsOn && v.mode !== 'wait';
     }
     if (m.anim) {
-      if (!v.dead && s.sinceAttack < v.lastSinceAttack - 1e-6) m.anim.attack();
+      if (!v.dead && s.sinceAttack < v.lastSinceAttack - 1e-6) m.anim.attack(s.move);
       m.anim.update(dt, !v.dead && !dancing && s.moving, !v.dead && !dancing);
     }
     v.lastSinceAttack = s.sinceAttack;

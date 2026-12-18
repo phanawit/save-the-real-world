@@ -14,12 +14,22 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   gunner: { cost: 3, hp: 120, damage: 12, interval: 0.5, range: 12, speed: 2.5, radius: 0.4, splash: 0, canHitAir: true, flying: false, knockback: 0.6, knockResist: 0 },
   drone: { cost: 4, hp: 100, damage: 45, interval: 2.0, range: 0.8, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
   giant: { cost: 6, hp: 900, damage: 80, interval: 2.0, range: 2.4, speed: 1.5, radius: 1.0, splash: 1.8, canHitAir: false, flying: false, knockback: 7.0, knockResist: 0.9 },
-  // บอส (ศัตรูอย่างเดียว): ฟันดาบเป็นวง ฟันโดรนได้ + คลื่นกระแทกรอบตัวทุก BOSS_SLAM.interval วินาที
+  // บอส (ศัตรูอย่างเดียว): 3 ท่าใน BOSS_MOVES · interval = จังหวะออกท่า · damage = หมัด
   boss: { cost: 0, hp: 3200, damage: 70, interval: 1.4, range: 2.6, speed: 1.7, radius: 1.3, splash: 2.2, canHitAir: true, flying: false, knockback: 6.0, knockResist: 1 },
 };
 
-/** ท่าพิเศษบอส: คลื่นกระแทกโดนหุ่นภาคพื้นทุกตัวในรัศมี (ต้องกระจายตัว) */
-export const BOSS_SLAM = { interval: 6, radius: 4.5, damage: 45, knockback: 6 };
+/**
+ * 3 ท่าของบอส · windup = เวลาง้างก่อนโดน (ตรงกับจังหวะในท่าจากไฟล์) · cooldown = ใช้ซ้ำได้อีกเมื่อไร
+ * punch  หมัด: เป้าเดียวบนพื้น กระเด็นไกล (ท่าปกติ)
+ * sweep  ฟันแนวนอน: หุ่นบนพื้นทุกตัวในวงโค้งหน้าบอส (ใช้เมื่อมี 2 ตัวขึ้นไปในวง)
+ * cleave ฟันแนวตั้ง: คลื่นดาบพุ่งเป็นเส้นตรง โดนทุกตัวในแนว รวมโดรน (ใช้กับโดรน หรือเมื่อเรียงกัน 2 ตัวขึ้นไป)
+ */
+export type BossMove = 'punch' | 'sweep' | 'cleave';
+export const BOSS_MOVES = {
+  punch: { windup: 0.35, cooldown: 0, damage: 65, knockback: 9 },
+  sweep: { windup: 0.6, cooldown: 4, damage: 50, knockback: 6, radius: 4.2, arc: Math.PI * 2 / 3 },
+  cleave: { windup: 0.7, cooldown: 5.5, damage: 100, knockback: 5, length: 7, width: 1.0 },
+};
 
 export const SIM = {
   dt: 1 / 60, timeLimit: 45, arenaHalfWidth: 16, arenaHalfLength: 16, droneHeight: 6,

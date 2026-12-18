@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL_D, CELL_W, LEVELS, PLACE_ZONE, BUFF_MIN, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
+import { BOSS_MOVES, CELL_D, CELL_W, LEVELS, PLACE_ZONE, BUFF_MIN, buffedStats, kindCounts, SIM, UNITS, UNIT_KINDS, cellAt, cellCenter, type UnitKind } from './config';
 import { Battle, type Outcome, type SpawnSpec } from './sim/battle';
 import type { CameraController } from './view/camera';
 import type { City } from './view/city';
@@ -599,15 +599,11 @@ export class Game {
       case 'giant':
         this.fx.dust(u.x, u.z);
         break;
-      case 'boss': {
-        // ฟันดาบ: วงคลื่นสีแดงหน้าตัว
-        const x = u.x + fx * 2, z = u.z + fz * 2;
-        this.fx.shockwave(x, 1.6, z, 2.6, 0xff4a3a, 0.3, fx, fz);
-        this.fx.shockwave(x, 1.6, z, 1.6, 0xffd0c0, 0.22, fx, fz);
-        this.fx.sparks(x, 1.6, z, 10, 6, 0xff6a5a);
-        this.fx.dust(u.x, u.z);
+      case 'boss':
+        // เริ่มง้าง: ไฟแดงเรืองที่ตัวบอส (เตือนก่อนโดน)
+        this.fx.flash(u.x, 3.2, u.z, 0xff1a0a, 0.9, 0.3, false);
+        this.fx.sparks(u.x + fx, 3, u.z + fz, 8, 3, 0xff3a2a);
         break;
-      }
     }
   }
 
@@ -672,6 +668,21 @@ export class Game {
             this.addShake(0.3);
             this.sfx.explode();
             break;
+          case 'bossHit': {
+            // บอสฟัน/ต่อยกระทบ: VFX แดงแบบเว่อ + จอแดงวาบ + สั่น
+            const M = BOSS_MOVES;
+            if (ev.move === 'sweep') {
+              this.fx.bossSweep(ev.x, 1.7, ev.z, ev.dirX, ev.dirZ, M.sweep.radius);
+              this.hud.flashScreen('#ff1a1a', 260, 0.22); this.addShake(0.45); this.sfx.whoosh(); this.sfx.impact();
+            } else if (ev.move === 'cleave') {
+              this.fx.bossCleave(ev.x, ev.z, ev.dirX, ev.dirZ, M.cleave.length);
+              this.hud.flashScreen('#ff1a1a', 320, 0.3); this.addShake(0.6); this.sfx.impact(); this.sfx.smash();
+            } else {
+              this.fx.bossPunch(ev.x + ev.dirX * 2.4, 1.8, ev.z + ev.dirZ * 2.4, ev.dirX, ev.dirZ);
+              this.hud.flashScreen('#ff3a1a', 180, 0.14); this.addShake(0.3); this.sfx.impact();
+            }
+            break;
+          }
           case 'smash':
             // ยักษ์ทุบ: คลื่นพื้นสองชั้น หินกระเด็น พื้นร้าว
             this.fx.smash(ev.x, ev.z, ev.r);

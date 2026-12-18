@@ -1,5 +1,5 @@
 // ตรรกะการต่อสู้ (ห้าม import three) — timestep คงที่ SIM.dt สุ่มจาก seed ผลซ้ำได้
-import { BOSS_SLAM, SIM, UNITS, type UnitKind, type UnitStats } from '../config';
+import { BOSS_MOVES, SIM, UNITS, type BossMove, type UnitKind, type UnitStats } from '../config';
 
 export type Team = 0 | 1;
 export type Outcome = 'blue' | 'red' | 'draw';
@@ -10,6 +10,8 @@ export interface SimUnit {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   hp: number; maxHp: number; alive: boolean; facing: number; moving: boolean; airborne: boolean;
   sinceAttack: number; sinceHit: number; hitDirX: number; hitDirZ: number; everHit: boolean;
+  /** บอส: ท่าที่เริ่มออกล่าสุด (ภาพใช้เลือกท่าจากไฟล์) */
+  move?: BossMove;
 }
 export interface Projectile { id: number; kind: 'bullet' | 'bomb'; team: Team; x: number; y: number; z: number; tx: number; ty: number; tz: number }
 export type HitCause = 'punch' | 'bullet' | 'smash' | 'bomb' | 'block';
@@ -18,6 +20,8 @@ export type SimEvent =
   | { type: 'hit'; id: number; x: number; y: number; z: number; cause: HitCause }
   | { type: 'explode'; x: number; z: number; r: number }
   | { type: 'smash'; x: number; z: number; r: number }
+  /** บอสออกท่าโดนแล้ว (จังหวะที่ดาบ/หมัดกระทบ) ไว้ทำ VFX */
+  | { type: 'bossHit'; id: number; move: BossMove; x: number; z: number; dirX: number; dirZ: number }
   /** by = id ของหุ่นที่ตีครั้งสุดท้ายจนตาย */
   | { type: 'die'; id: number; by: number };
 
@@ -38,8 +42,10 @@ interface Brain {
   retarget: number;      // นับถอยหลังก่อนหาเป้าใหม่
   stun: number;          // วินาทีที่ยังขยับเองไม่ได้ (ลอย/ล้มจากแรงกระแทก)
   wanderX: number; wanderZ: number;
-  /** บอส: นับถอยหลังท่าคลื่นกระแทก */
-  slam?: number;
+  /** บอส: ท่าที่กำลังง้าง และคูลดาวน์ท่าใหญ่ */
+  wind?: { move: BossMove; left: number; target: SimUnit };
+  cdSweep?: number;
+  cdCleave?: number;
 }
 interface Shot extends Projectile {
   owner: SimUnit;
@@ -146,7 +152,15 @@ export class Battle {
       if (!u.airborne) br.stun -= dt;
       return;
     }
-    if (u.kind === 'boss') this.bossSlam(u, br, dt);
+    if (u.kind === 'boss') {
+      br.cdSweep = (br.cdSweep ?? 0) - dt;
+      br.cdCleave = (br.cdCleave ?? 0) - dt;
+      if (br.wind) {   // กำลังง้าง: ยืนนิ่ง หันทางเดิม แล้วปล่อยท่า
+        br.wind.left -= dt;
+        if (br.wind.left <= 0) { const w = br.wind; br.wind = undefined; this.bossStrike(u, w.move, w.target); }
+        return;
+      }
+    }
     br.retarget -= dt;
     if (!br.target || !br.target.alive || br.retarget <= 0) {
       br.target = this.findTarget(u);
@@ -167,22 +181,69 @@ export class Battle {
       return;
     }
     if (u.sinceAttack >= u.stats.interval) {
+      if (u.kind === 'boss') { this.bossStart(u, t, br); return; }
       u.sinceAttack = 0;
       this.events.push({ type: 'attack', id: u.id });
       this.attack(u, t);
     }
   }
 
-  /** บอส: คลื่นกระแทกรอบตัวทุก BOSS_SLAM.interval วินาที เมื่อมีหุ่นภาคพื้นอยู่ใกล้ */
-  private bossSlam(u: SimUnit, br: Brain, dt: number): void {
-    br.slam = (br.slam ?? BOSS_SLAM.interval * 0.6) - dt;
-    if (br.slam > 0) return;
-    const near = this.units.some((o) => o.alive && o.team !== u.team && !o.stats.flying
-      && Math.hypot(o.x - u.x, o.z - u.z) <= BOSS_SLAM.radius + o.stats.radius);
-    if (!near) return;
-    br.slam = BOSS_SLAM.interval;
-    this.events.push({ type: 'smash', x: u.x, z: u.z, r: BOSS_SLAM.radius });
-    this.splash(u, u.x, u.z, BOSS_SLAM.radius, BOSS_SLAM.damage, BOSS_SLAM.knockback, 'smash', false);
+  // ---------------------------------------------------------------- บอส 3 ท่า
+
+  /** ศัตรูของบอสที่อยู่ในวงโค้งหน้า (ฟันแนวนอน) */
+  private inSweep(u: SimUnit, o: SimUnit): boolean {
+    if (!o.alive || o.team === u.team || o.stats.flying) return false;
+    const M = BOSS_MOVES.sweep;
+    const dx = o.x - u.x, dz = o.z - u.z, d = Math.hypot(dx, dz);
+    if (d > M.radius + o.stats.radius) return false;
+    if (d < u.stats.radius + o.stats.radius) return true;   // ชิดตัว โดนแน่
+    const a = Math.atan2(dx, dz) - u.facing;
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) <= M.arc / 2;
+  }
+
+  /** ศัตรูที่อยู่ในแนวคลื่นดาบ (ฟันแนวตั้ง) รวมโดรน */
+  private inCleave(u: SimUnit, o: SimUnit): boolean {
+    if (!o.alive || o.team === u.team) return false;
+    const M = BOSS_MOVES.cleave;
+    const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
+    const dx = o.x - u.x, dz = o.z - u.z;
+    const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    return along > -u.stats.radius && along <= M.length + o.stats.radius && side <= M.width + o.stats.radius;
+  }
+
+  /** เลือกท่าแล้วเริ่มง้าง: โดรน/เรียงแถว = ฟันแนวตั้ง · รุมกัน = ฟันแนวนอน · ปกติ = หมัด */
+  private bossStart(u: SimUnit, t: SimUnit, br: Brain): void {
+    const inLine = this.units.filter((o) => this.inCleave(u, o)).length;
+    const inArc = this.units.filter((o) => this.inSweep(u, o)).length;
+    let move: BossMove;
+    if ((br.cdCleave ?? 0) <= 0 && (t.stats.flying || inLine >= 2)) move = 'cleave';
+    else if ((br.cdSweep ?? 0) <= 0 && inArc >= 2) move = 'sweep';
+    else if (!t.stats.flying) move = 'punch';
+    else return;   // เป้าเป็นโดรนแต่ท่าฟันแนวตั้งยังไม่พร้อม: รอ
+    u.sinceAttack = 0;
+    u.move = move;
+    if (move === 'sweep') br.cdSweep = BOSS_MOVES.sweep.cooldown;
+    if (move === 'cleave') br.cdCleave = BOSS_MOVES.cleave.cooldown;
+    br.wind = { move, left: BOSS_MOVES[move].windup, target: t };
+    this.events.push({ type: 'attack', id: u.id });
+  }
+
+  /** ปล่อยท่า: คิดดาเมจตามรูปแบบของท่า */
+  private bossStrike(u: SimUnit, move: BossMove, t: SimUnit): void {
+    const fx = Math.sin(u.facing), fz = Math.cos(u.facing);
+    if (move === 'punch') {
+      const M = BOSS_MOVES.punch;
+      if (t.alive && !t.stats.flying && Math.hypot(t.x - u.x, t.z - u.z) <= (this.reach(u, t)) * 1.3) {
+        this.damage(t, M.damage, u.x, u.z, M.knockback, 'punch', u);
+      }
+    } else if (move === 'sweep') {
+      const M = BOSS_MOVES.sweep;
+      for (const o of this.units) if (this.inSweep(u, o)) this.damage(o, M.damage, u.x, u.z, M.knockback, 'smash', u);
+    } else {
+      const M = BOSS_MOVES.cleave;
+      for (const o of this.units) if (this.inCleave(u, o)) this.damage(o, M.damage, u.x, u.z, M.knockback, 'smash', u);
+    }
+    this.events.push({ type: 'bossHit', id: u.id, move, x: u.x, z: u.z, dirX: fx, dirZ: fz });
   }
 
   private wander(u: SimUnit, br: Brain, dt: number): void {
@@ -218,13 +279,6 @@ export class Battle {
           tx: u.x, ty: 0, tz: u.z, owner: u, targetUnit: null, damage: u.stats.damage,
         });
         break;
-      case 'boss':
-        if (t.stats.flying) {
-          // ฟันโดรนตรงๆ (โดรนไม่กระเด็น)
-          this.damage(t, u.stats.damage, u.x, u.z, 0, 'smash', u);
-          break;
-        }
-      // fallthrough: ฟันเป้าบนพื้นเป็นวงแบบยักษ์
       case 'giant': {
         // ทุบตรงหน้า ศูนย์กลางอยู่ระหว่างยักษ์กับเป้า
         const d = Math.hypot(t.x - u.x, t.z - u.z) || 1;
