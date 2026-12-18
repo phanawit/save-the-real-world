@@ -285,7 +285,7 @@ export class UnitViews {
     if (v.kind === 'drone') { v.dropY = v.model.root.position.y || s.y; v.dropV = 0; }
     v.clipDeath = v.model.anim?.die() ?? false;
     v.model.root.updateMatrixWorld(true);
-    this.deathFx.start(s.id, v.kind, v.model.root, v.model.height * VISUAL_SCALE, v.model.paintMats);
+    this.deathFx.start(s.id, v.kind === 'boss' ? 'giant' : v.kind, v.model.root, v.model.height * VISUAL_SCALE, v.model.paintMats);   // บอสใช้ VFX ตายแบบยักษ์
     v.model.setEyes(v.look, 0.25);
     this.setFlash(v, false);
     v.hp.group.visible = false;

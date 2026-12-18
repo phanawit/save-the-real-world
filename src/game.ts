@@ -8,7 +8,7 @@ import type { UnitState, UnitViews } from './view/units';
 import type { Sfx } from './audio';
 import { Hud } from './ui/hud';
 import { createUnitModel, type UnitModel } from './view/models';
-import { INTRO_SUBTITLES, S } from './strings';
+import { INTRO_SUBTITLES, S, UNIT_TEXT } from './strings';
 import { INTRO_SHOTS, ShotPlayer } from './view/cinematic';
 import { Finisher } from './view/finisher';
 import { BossReveal } from './ui/bossReveal';
@@ -21,6 +21,9 @@ const RANGE_GRID = {
   rows: RANGE_ROWS_AHEAD + Math.round((PLACE_ZONE.maxZ - PLACE_ZONE.minZ) / CELL_D),
   minZ: PLACE_ZONE.minZ - RANGE_ROWS_AHEAD * CELL_D,
 };
+
+/** ลำดับด่านบอสใน LEVELS */
+const BOSS_LEVEL = LEVELS.findIndex((l) => l.boss);
 
 /** คัตซีนเปิดจบหลังเสียงพากย์จบไปกี่วินาที */
 const INTRO_TAIL = 1;
@@ -94,7 +97,7 @@ export class Game {
     this.hud = new Hud(document.body, {
       onStart: () => this.startIntro(),
       onLevel: (i) => this.jumpToLevel(i),
-      onBoss: () => { this.sfx.unlock(); this.sfx.stopTitleMusic(); this.hud.showTitle(false); this.levelIdx = LEVELS.length - 1; this.playBossReveal(); },
+      onBoss: () => { this.sfx.unlock(); this.sfx.stopTitleMusic(); this.hud.showTitle(false); this.playBossReveal(); },
       onHome: () => this.goTitle(),
       onCard: (i) => this.pickCard(i),
       onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
@@ -142,6 +145,7 @@ export class Game {
     this.ring.visible = false;
     this.hud.hideResult();
     this.hud.showEnding(false);
+    this.hud.setBossBar(null);
   }
 
   goTitle(): void {
@@ -151,6 +155,7 @@ export class Game {
     this.placed = [];
     this.selected = null;
     this.resetScene();
+    this.city.setBossMap(false);
     this.city.setMood('title');
     this.city.showZone(false);
     this.cam.setEnabled(false);
@@ -175,6 +180,7 @@ export class Game {
     this.phase = 'intro';
     this.resetScene();
     this.units.sync([]);
+    this.city.setBossMap(false);
     this.city.setMood('title');
     this.city.showZone(false);
     this.hud.showTitle(false); this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
@@ -234,6 +240,8 @@ export class Game {
 
   /** ฉากคนสั่ง AI แล้วไปหน้าวาง (ทีมว่าง) */
   startLevel(): void {
+    if (LEVELS[this.levelIdx].boss) { void this.enterBossLevel(); return; }
+    this.city.setBossMap(false);
     this.phase = 'cutscene';
     this.placed = [];
     this.selected = null;
@@ -253,6 +261,7 @@ export class Game {
     if (!keepTeam) { this.placed = []; this.cam.reset(); }
     this.selected = null;
     const lv = LEVELS[this.levelIdx];
+    this.city.setBossMap(!!lv.boss);
     this.city.setMood(lv.mood);
     this.city.showZone(true);
     this.cam.orbit = false;
@@ -358,21 +367,39 @@ export class Game {
     for (const u of b.units) { cx += u.x; cz += u.z; }
     const n = Math.max(1, b.units.length);
     this.cam.focusOn(cx / n, cz / n);
-    const last = this.levelIdx >= LEVELS.length - 1;
+    const next = LEVELS[this.levelIdx + 1];
     this.hud.showResult('blue', 4500, () => {
-      if (last) this.playBossReveal();
+      if (!next) this.goEnding();                 // ชนะบอส = จบเกม
+      else if (next.boss) this.playBossReveal();  // ด่าน 3 → คลิปเปิดตัวบอส → ด่านบอส
       else { this.levelIdx++; this.startLevel(); }
     });
   }
 
-  /** ชนะด่านสุดท้าย: คลิปเปิดตัวบอสพร้อมเพลง (ด่านบอสจะมาทีหลัง ตอนนี้ไปฉากจบต่อ) */
+  /** ด่านบอส: ไม่มีฉากคนสั่ง AI (คลิปเปิดตัวบอสแทน) รอแผนที่บอสโหลดเสร็จแล้วเข้าหน้าวางหุ่น */
+  private async enterBossLevel(): Promise<void> {
+    this.phase = 'cutscene';
+    this.placed = [];
+    this.selected = null;
+    this.resetScene();
+    this.hud.showTitle(false); this.hud.setTop(null); this.hud.showHelp(false); this.hud.showBuild(false); this.hud.hideTutorial();
+    if (!this.city.bossMapReady) {
+      this.hud.showLoading(true);
+      await this.city.loadBossMap();
+      this.hud.showLoading(false);
+    }
+    if (this.phase === 'cutscene') this.goPlace(false);
+  }
+
+  /** ชนะด่าน 3: คลิปเปิดตัวบอสพร้อมเพลง แล้วเข้าด่านบอส (กด SPACE ข้ามคลิปได้) */
   playBossReveal(): void {
     this.phase = 'boss';
     this.hud.setTop(null); this.hud.showHelp(false);
     this.sfx.setDroneHum(0);
+    void this.city.loadBossMap();   // โหลดแผนที่บอสระหว่างดูคลิป
     this.bossReveal = new BossReveal(document.body, this.sfx.muted, () => {
       this.bossReveal = null;
-      this.goEnding();
+      this.levelIdx = BOSS_LEVEL;
+      this.startLevel();
     });
   }
 
@@ -381,6 +408,7 @@ export class Game {
     this.placed = [];
     this.selected = null;
     this.resetScene();
+    this.city.setBossMap(false);
     this.city.setMood('ending');
     this.city.showZone(false);
     this.cam.setEnabled(false);
@@ -571,6 +599,15 @@ export class Game {
       case 'giant':
         this.fx.dust(u.x, u.z);
         break;
+      case 'boss': {
+        // ฟันดาบ: วงคลื่นสีแดงหน้าตัว
+        const x = u.x + fx * 2, z = u.z + fz * 2;
+        this.fx.shockwave(x, 1.6, z, 2.6, 0xff4a3a, 0.3, fx, fz);
+        this.fx.shockwave(x, 1.6, z, 1.6, 0xffd0c0, 0.22, fx, fz);
+        this.fx.sparks(x, 1.6, z, 10, 6, 0xff6a5a);
+        this.fx.dust(u.x, u.z);
+        break;
+      }
     }
   }
 
@@ -656,6 +693,8 @@ export class Game {
       level: this.levelIdx + 1, budgetLeft: this.budgetLeft(), budget: LEVELS[this.levelIdx].budget,
       blue: b.aliveCount(0), red: b.aliveCount(1), time: Math.max(0, Math.ceil(SIM.timeLimit - b.time)),
     });
+    const boss = b.units.find((u) => u.kind === 'boss');
+    this.hud.setBossBar(boss ? UNIT_TEXT.boss.name : null, boss ? boss.hp / boss.maxHp : 0);
     if (b.outcome) this.finishBattle(b.outcome);
   }
 

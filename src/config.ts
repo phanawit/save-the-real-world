@@ -1,5 +1,6 @@
 // ค่าหุ่น ด่าน และสนาม — ตัวเลขทั้งหมดของเกมอยู่ที่นี่ (เริ่มจากสเปก ปรับด้วย npm run balance)
-export type UnitKind = 'puncher' | 'shield' | 'gunner' | 'drone' | 'giant';
+export type UnitKind = 'puncher' | 'shield' | 'gunner' | 'drone' | 'giant' | 'boss';
+/** หุ่นที่ผู้เล่นเลือกได้ (บอสเป็นศัตรูอย่างเดียว) */
 export const UNIT_KINDS: UnitKind[] = ['puncher', 'shield', 'gunner', 'drone', 'giant'];
 
 export interface UnitStats {
@@ -13,7 +14,12 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   gunner: { cost: 3, hp: 120, damage: 12, interval: 0.5, range: 12, speed: 2.5, radius: 0.4, splash: 0, canHitAir: true, flying: false, knockback: 0.6, knockResist: 0 },
   drone: { cost: 4, hp: 100, damage: 45, interval: 2.0, range: 0.8, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
   giant: { cost: 6, hp: 900, damage: 80, interval: 2.0, range: 2.4, speed: 1.5, radius: 1.0, splash: 1.8, canHitAir: false, flying: false, knockback: 7.0, knockResist: 0.9 },
+  // บอส (ศัตรูอย่างเดียว): ฟันดาบเป็นวง ฟันโดรนได้ + คลื่นกระแทกรอบตัวทุก BOSS_SLAM.interval วินาที
+  boss: { cost: 0, hp: 3200, damage: 70, interval: 1.4, range: 2.6, speed: 1.7, radius: 1.3, splash: 2.2, canHitAir: true, flying: false, knockback: 6.0, knockResist: 1 },
 };
+
+/** ท่าพิเศษบอส: คลื่นกระแทกโดนหุ่นภาคพื้นทุกตัวในรัศมี (ต้องกระจายตัว) */
+export const BOSS_SLAM = { interval: 6, radius: 4.5, damage: 45, knockback: 6 };
 
 export const SIM = {
   dt: 1 / 60, timeLimit: 45, arenaHalfWidth: 16, arenaHalfLength: 16, droneHeight: 6,
@@ -41,9 +47,9 @@ export function cellAt(x: number, z: number): Cell | null {
   return { col, row };
 }
 
-export type Mood = 'day' | 'evening' | 'night';
+export type Mood = 'day' | 'evening' | 'night' | 'boss';
 export interface EnemySpawn { kind: UnitKind; x: number; z: number }
-export interface LevelDef { budget: number; enemies: EnemySpawn[]; mood: Mood }
+export interface LevelDef { budget: number; enemies: EnemySpawn[]; mood: Mood; /** ด่านบอส: แผนที่บอส ไม่มีฉากคนสั่ง AI */ boss?: boolean }
 
 export const LEVELS: LevelDef[] = [
   { budget: 5, mood: 'day', enemies: [-4, -2, 0, 2, 4].map((x) => ({ kind: 'puncher' as UnitKind, x, z: -6 })) },
@@ -57,6 +63,8 @@ export const LEVELS: LevelDef[] = [
     { kind: 'gunner', x: -4, z: -11 }, { kind: 'gunner', x: 4, z: -11 },
     { kind: 'drone', x: -2, z: -13 }, { kind: 'drone', x: 2, z: -13 },
   ] },
+  // ด่านบอส (หลังคลิปเปิดตัวบอส)
+  { budget: 20, mood: 'boss', boss: true, enemies: [{ kind: 'boss', x: 0, z: -8 }] },
 ];
 
 // ---------- คลาสหุ่นและค่าพลังแบบขีด (ใช้ในแถบเลือกหุ่น) ----------
@@ -81,6 +89,7 @@ export const UNIT_RATING: Record<UnitKind, { hp: number; atk: number }> = {
   gunner: { hp: 2, atk: 3 },
   drone: { hp: 1, atk: 4 },
   giant: { hp: 5, atk: 5 },
+  boss: { hp: 5, atk: 5 },
 };
 
 // ---------- บัฟ: วางหุ่นชนิดเดียวกันตั้งแต่ BUFF_MIN ตัว หุ่นชนิดนั้นของเราได้บัฟตามคลาส (ศัตรูไม่ได้) ----------
@@ -94,7 +103,7 @@ export const CLASS_BUFF: Record<UnitClass, BuffMul> = {
 
 /** จำนวนหุ่นแต่ละชนิดในทีม */
 export function kindCounts(kinds: UnitKind[]): Record<UnitKind, number> {
-  const n: Record<UnitKind, number> = { puncher: 0, shield: 0, gunner: 0, drone: 0, giant: 0 };
+  const n: Record<UnitKind, number> = { puncher: 0, shield: 0, gunner: 0, drone: 0, giant: 0, boss: 0 };
   for (const k of kinds) n[k]++;
   return n;
 }

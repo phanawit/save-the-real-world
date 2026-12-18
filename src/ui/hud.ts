@@ -4,7 +4,7 @@ import { CLASS_TEXT, S, UNIT_TEXT, buffText } from '../strings';
 
 const UI = import.meta.env.BASE_URL + 'ui/units/';
 const PORTRAIT: Record<UnitKind, string> = {
-  puncher: 'puncher.webp', shield: 'shield.webp', gunner: 'gunner.webp', drone: 'drone.webp', giant: 'giant.webp',
+  puncher: 'puncher.webp', shield: 'shield.webp', gunner: 'gunner.webp', drone: 'drone.webp', giant: 'giant.webp', boss: 'giant.webp',
 };
 const CLASS_ICON: Record<UnitClass, string> = { fighter: 'class-fighter.png', tank: 'class-tank.png', range: 'class-range.png' };
 const STAT_MAX = 5;
@@ -72,6 +72,9 @@ export class Hud {
   private endingBtn: HTMLButtonElement;
   private endingTimer = 0;
   private loadingEl: HTMLElement;
+  private bossBar!: HTMLElement;
+  private bossFill!: HTMLElement;
+  private bossName!: HTMLElement;
   private homeBtn: HTMLButtonElement;
   private cine: HTMLElement;
   private cineSkip: HTMLElement;
@@ -197,6 +200,12 @@ export class Hud {
 
     this.loadingEl = el('div', 'loading hidden', this.root, S.loading);
 
+    // หลอดเลือดบอส (บนกลางจอ ตอนสู้บอส)
+    this.bossBar = el('div', 'bossbar hidden', this.root);
+    this.bossName = el('div', 'bname', this.bossBar);
+    const track = el('div', 'btrack', this.bossBar);
+    this.bossFill = el('div', 'bfill', track);
+
     // คัตซีน: แถบดำบนล่าง ปุ่มข้าม แสงวาบเต็มจอ ตัวหนังสือ FINISH
     this.cine = el('div', 'cine', this.root);
     el('div', 'bar top', this.cine);
@@ -270,6 +279,14 @@ export class Hud {
     this.finishEl.classList.remove('slam');
     void this.finishEl.offsetWidth;
     this.finishEl.classList.add('slam');
+  }
+
+  /** หลอดเลือดบอส · name = null ซ่อน */
+  setBossBar(name: string | null, ratio = 1): void {
+    this.bossBar.classList.toggle('hidden', !name);
+    if (!name) return;
+    if (this.bossName.textContent !== name) this.bossName.textContent = name;
+    this.bossFill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
   }
 
   showHome(on: boolean): void { this.homeBtn.classList.toggle('hidden', !on); }

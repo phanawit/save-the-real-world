@@ -42,6 +42,8 @@ const SCREEN = { x: 0, y: 14, z: -25.85, w: 12, h: 6 };
 
 // ---------- แผนที่เมืองจากไฟล์ (public/models/city.glb) ----------
 const CITY_FILE = 'models/city.glb';
+/** แผนที่ด่านบอส (โหลดตอนจะใช้) */
+const BOSS_CITY_FILE = 'models/city_boss.glb';
 /** ลานกลางในไฟล์กว้าง 30×30 · ขยายให้ยาวเท่าสนาม 32 */
 const CITY_SCALE = 16 / 15;
 /** ลายไฟในแผนที่เป็นภาพต่อเฟรม 8×8 (64 เฟรม) เล่นวนเป็นไฟลุก */
@@ -137,6 +139,10 @@ export class City {
   private rng = makeRng(2025);
   private time = 0;
   private mood: Atmosphere = 'title';
+  private sky!: THREE.Mesh;
+  private mainMap: THREE.Object3D | null = null;
+  private bossMap: THREE.Object3D | null = null;
+  private bossMapLoading: Promise<void> | null = null;
 
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
@@ -216,10 +222,12 @@ export class City {
     sky.renderOrder = -10;
     sky.frustumCulled = false;
     this.root.add(sky);
+    this.sky = sky;
 
     this.buildStars();
     if (cityModel) {
       this.addCityModel(cityModel);
+      this.mainMap = cityModel;
       this.smokeSpots = MAP_SMOKE_SPOTS.map(([x, z, y]) => [x * CITY_SCALE, z * CITY_SCALE, y * CITY_SCALE]);
       this.hasScreen = false;
     } else {
@@ -294,6 +302,36 @@ export class City {
     this.drawScreen();
 
     this.renderer.toneMappingExposure = L.exposure;
+  }
+
+  /** โหลดแผนที่ด่านบอส (ครั้งเดียว ไฟล์ใหญ่: เริ่มโหลดตั้งแต่คลิปเปิดตัวบอส) */
+  loadBossMap(): Promise<void> {
+    if (!this.bossMapLoading) {
+      this.bossMapLoading = (async () => {
+        try {
+          const loader = new GLTFLoader();
+          loader.setMeshoptDecoder(MeshoptDecoder);
+          const gltf = await loader.loadAsync(import.meta.env.BASE_URL + BOSS_CITY_FILE);
+          const model = gltf.scene;
+          this.addCityModel(model);
+          model.visible = false;
+          this.bossMap = model;
+        } catch (e) {
+          console.warn('[city] โหลดแผนที่บอสไม่ได้ ใช้เมืองเดิม', e);
+        }
+      })();
+    }
+    return this.bossMapLoading;
+  }
+
+  get bossMapReady(): boolean { return !!this.bossMap; }
+
+  /** สลับแผนที่: true = ด่านบอส (ถ้าโหลดแล้ว) */
+  setBossMap(on: boolean): void {
+    const boss = on && !!this.bossMap;
+    if (this.bossMap) this.bossMap.visible = boss;
+    if (this.mainMap) this.mainMap.visible = !boss;
+    this.sky.visible = !boss;   // แผนที่บอสมีฟ้าของตัวเอง (Sky_Dome)
   }
 
   get currentMood(): Atmosphere {
@@ -920,6 +958,20 @@ export class City {
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if (/^Sky_Dome/.test(mesh.name)) {
+        // ฟ้าในไฟล์: ไม่รับแสง ไม่โดนหมอก อยู่หลังสุด
+        const src = mesh.material as THREE.MeshStandardMaterial;
+        mesh.material = new THREE.MeshBasicMaterial({
+          map: src.emissiveMap ?? src.map ?? null, color: src.emissiveMap || src.map ? 0xffffff : src.emissive ?? 0xffffff,
+          side: THREE.BackSide, fog: false, depthWrite: false,
+        });
+        mesh.renderOrder = -10;
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        src.dispose();
+        return;
+      }
       // เมืองรวมเป็นชิ้นใหญ่ไม่กี่ชิ้น: ถ้าทอดเงาจะต้องวาดทั้งเมืองซ้ำในรอบเงา (ช้าเกือบเท่าตัว)
       // ให้รับเงาอย่างเดียว เงาของหุ่นยังตกบนลานเหมือนเดิม
       mesh.castShadow = false;

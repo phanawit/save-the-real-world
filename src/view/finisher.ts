@@ -49,6 +49,10 @@ export class Finisher {
   /** จุดเหยื่อตอนเริ่ม */
   private V = new THREE.Vector3();
   private vh: number;
+  /** ตัวคูณระยะกล้อง (เป้าใหญ่ = ถอยออก) */
+  private camK: number;
+  /** ความสูงหัวเหยื่อตอนโดนยิง (ฉากมือปืน) */
+  private headY = 1.6;
 
   constructor(private deps: FinisherDeps, private killer: SimUnit, private victim: SimUnit, private onDone: () => void) {
     const dx = victim.x - killer.x, dz = victim.z - killer.z;
@@ -57,6 +61,10 @@ export class Finisher {
     this.p.set(-this.d.z, 0, this.d.x);
     this.V.set(victim.x, victim.y, victim.z);
     this.vh = deps.units.modelOf(victim.id)?.height ?? 1.6;
+    // เป้าตัวใหญ่ (บอส): ถอยกล้องออกตามขนาด · เลิกกะพริบขาวที่ค้างจากโดนตีครั้งสุดท้าย
+    this.camK = Math.max(1, this.vh / 2.4);
+    victim.sinceHit = 99;
+    killer.sinceHit = 99;
 
     deps.units.hideBars = true;
     deps.hud.setTop(null);
@@ -71,6 +79,7 @@ export class Finisher {
       gunner: [4.8, (t, dt) => this.headshot(t, dt)],
       drone: [4.8, (t, dt) => this.bombRun(t, dt)],
       giant: [4.4, (t, dt) => this.grabSlam(t, dt)],
+      boss: [4.4, (t, dt) => this.grabSlam(t, dt)],   // บอสเป็นศัตรูเสมอ ไม่ได้ใช้จริง
     };
     [this.total, this.script] = scripts[killer.kind];
   }
@@ -114,8 +123,8 @@ export class Finisher {
   private shake(a: number): void { this.shakeAmp = Math.max(this.shakeAmp, a); }
 
   private cam(pos: THREE.Vector3, look: THREE.Vector3, fov?: number): void {
-    this.camPos.copy(pos);
     this.camLook.copy(look);
+    this.camPos.copy(pos).sub(look).multiplyScalar(this.camK).add(look);
     if (fov !== undefined) this.fov = fov;
   }
 
@@ -375,6 +384,7 @@ export class Finisher {
     // 3.5 หัวระเบิด
     this.once('boom', 3.5, () => {
       const H = target();
+      this.headY = H.y;
       if (bullet) bullet.visible = false;
       if (head) head.scale.setScalar(0.001);
       this.fl(H.x, H.y, H.z, 0xffe0a0, 1.2, 0.25);
@@ -390,9 +400,11 @@ export class Finisher {
       this.impactText();
     });
     if (t >= 3.5) {
+      // หลังหัวระเบิด: มองที่ตัว (ราวอก) ตามความสูงหัวจริง เห็นทั้งตัวที่ล้มลง
       const u = seg(t, 3.5, 4.8);
-      const H = this.at(0, 0, flying ? 1 : this.vh * 0.6);
-      this.cam(this.at(0.5 + 1.5 * u, 1.7 + 1.2 * u, (flying ? 2.5 : 1.4) + 0.8 * u), H, 40 + 8 * u);
+      const hy = flying ? 1 : Math.max(1, this.headY * 0.55);
+      const H = this.at(0, 0, hy);
+      this.cam(this.at(0.5 + 1.5 * u, 2.2 + 1.2 * u, hy + 0.2 + 0.6 * u), H, 44 + 8 * u);
     }
   }
 

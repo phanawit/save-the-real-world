@@ -1,5 +1,5 @@
 // ตรรกะการต่อสู้ (ห้าม import three) — timestep คงที่ SIM.dt สุ่มจาก seed ผลซ้ำได้
-import { SIM, UNITS, type UnitKind, type UnitStats } from '../config';
+import { BOSS_SLAM, SIM, UNITS, type UnitKind, type UnitStats } from '../config';
 
 export type Team = 0 | 1;
 export type Outcome = 'blue' | 'red' | 'draw';
@@ -38,6 +38,8 @@ interface Brain {
   retarget: number;      // นับถอยหลังก่อนหาเป้าใหม่
   stun: number;          // วินาทีที่ยังขยับเองไม่ได้ (ลอย/ล้มจากแรงกระแทก)
   wanderX: number; wanderZ: number;
+  /** บอส: นับถอยหลังท่าคลื่นกระแทก */
+  slam?: number;
 }
 interface Shot extends Projectile {
   owner: SimUnit;
@@ -144,6 +146,7 @@ export class Battle {
       if (!u.airborne) br.stun -= dt;
       return;
     }
+    if (u.kind === 'boss') this.bossSlam(u, br, dt);
     br.retarget -= dt;
     if (!br.target || !br.target.alive || br.retarget <= 0) {
       br.target = this.findTarget(u);
@@ -168,6 +171,18 @@ export class Battle {
       this.events.push({ type: 'attack', id: u.id });
       this.attack(u, t);
     }
+  }
+
+  /** บอส: คลื่นกระแทกรอบตัวทุก BOSS_SLAM.interval วินาที เมื่อมีหุ่นภาคพื้นอยู่ใกล้ */
+  private bossSlam(u: SimUnit, br: Brain, dt: number): void {
+    br.slam = (br.slam ?? BOSS_SLAM.interval * 0.6) - dt;
+    if (br.slam > 0) return;
+    const near = this.units.some((o) => o.alive && o.team !== u.team && !o.stats.flying
+      && Math.hypot(o.x - u.x, o.z - u.z) <= BOSS_SLAM.radius + o.stats.radius);
+    if (!near) return;
+    br.slam = BOSS_SLAM.interval;
+    this.events.push({ type: 'smash', x: u.x, z: u.z, r: BOSS_SLAM.radius });
+    this.splash(u, u.x, u.z, BOSS_SLAM.radius, BOSS_SLAM.damage, BOSS_SLAM.knockback, 'smash', false);
   }
 
   private wander(u: SimUnit, br: Brain, dt: number): void {
@@ -203,6 +218,13 @@ export class Battle {
           tx: u.x, ty: 0, tz: u.z, owner: u, targetUnit: null, damage: u.stats.damage,
         });
         break;
+      case 'boss':
+        if (t.stats.flying) {
+          // ฟันโดรนตรงๆ (โดรนไม่กระเด็น)
+          this.damage(t, u.stats.damage, u.x, u.z, 0, 'smash', u);
+          break;
+        }
+      // fallthrough: ฟันเป้าบนพื้นเป็นวงแบบยักษ์
       case 'giant': {
         // ทุบตรงหน้า ศูนย์กลางอยู่ระหว่างยักษ์กับเป้า
         const d = Math.hypot(t.x - u.x, t.z - u.z) || 1;

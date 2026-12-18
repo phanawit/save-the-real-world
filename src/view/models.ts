@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // วางไฟล์ไว้ใน public/models/ แล้วใส่ชื่อไฟล์ เช่น { puncher: 'puncher.glb' }
 // ชนิดที่ไม่ได้ใส่ใช้รูปทรงพื้นฐาน · คงสีเดิมของโมเดล แล้วใส่เส้นขอบเรืองสีทีม (ฟ้า/แดง) รอบตัว
 const GLB_FILES: Partial<Record<UnitKind, string>> = {
-  puncher: 'puncher.glb', shield: 'shield.glb', gunner: 'gunner.glb', drone: 'drone.glb', giant: 'giant.glb',
+  puncher: 'puncher.glb', shield: 'shield.glb', gunner: 'gunner.glb', drone: 'drone.glb', giant: 'giant.glb', boss: 'boss.glb',
 };
 
 interface UnitAsset { template: THREE.Group; height: number; tint: string | null; triangles: number; clips: THREE.AnimationClip[] }
@@ -317,7 +317,7 @@ export const teamLook = (team: Team): EyeLook => (team === 0 ? 'blue' : 'red');
 
 // ---------- ตารางรูปร่าง (หน่วยก่อนคูณ scale) ----------
 export const PRIMITIVE_HEIGHT: Record<UnitKind, number> = {
-  puncher: 1.25, shield: 1.35, gunner: 1.85, drone: 0.6, giant: 2.7,
+  puncher: 1.25, shield: 1.35, gunner: 1.85, drone: 0.6, giant: 2.7, boss: 3.6,
 };
 const SYMBOL_SPOT: Record<UnitKind, { x: number; y: number; z: number; s: number }> = {
   puncher: { x: 0, y: 0.6, z: 0.235, s: 1 },
@@ -325,6 +325,7 @@ const SYMBOL_SPOT: Record<UnitKind, { x: number; y: number; z: number; s: number
   gunner: { x: 0, y: 0.82, z: 0.185, s: 1 },
   drone: { x: 0, y: 0.245, z: 0, s: 1.3 },
   giant: { x: 0, y: 1.45, z: 0.53, s: 2.2 },
+  boss: { x: 0, y: 1.9, z: 0.6, s: 2.6 },
 };
 
 // ---------- cache geometry และวัสดุที่ใช้ร่วม ----------
@@ -550,6 +551,8 @@ const BUILDERS: Record<UnitKind, Build> = {
     }
     return { arms, rotors: [] };
   },
+  // บอส: ใช้รูปทรงยักษ์ไปก่อน (ปกติใช้โมเดล boss.glb)
+  boss(k) { return BUILDERS.giant(k); },
 };
 
 function buildPrimitive(kind: UnitKind, team: Team): UnitModel {

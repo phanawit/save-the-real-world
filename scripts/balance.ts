@@ -8,7 +8,7 @@ const WIN_GOAL = 0.7;
 const quick = process.argv.includes('--quick');
 
 type Team = UnitKind[];
-const NAME: Record<UnitKind, string> = { puncher: 'ต่อย', shield: 'โล่', gunner: 'ปืน', drone: 'โดรน', giant: 'ยักษ์' };
+const NAME: Record<UnitKind, string> = { puncher: 'ต่อย', shield: 'โล่', gunner: 'ปืน', drone: 'โดรน', giant: 'ยักษ์', boss: 'บอส' };
 const label = (t: Team): string => UNIT_KINDS.map((k) => [k, t.filter((x) => x === k).length] as const)
   .filter(([, n]) => n > 0).map(([k, n]) => `${NAME[k]}×${n}`).join(' ');
 
@@ -111,12 +111,15 @@ for (let li = 0; li < LEVELS.length; li++) {
   const avg = res.reduce((s, r) => s + r.win, 0) / res.length;
 
   console.log(`\n=== ด่าน ${li + 1} (งบ ${LEVELS[li].budget}) — ${res.length} ทีม, ชนะเกิน ${pct(WIN_GOAL)}: ${winners.length} ทีม, อัตราชนะเฉลี่ย ${pct(avg)}`);
-  for (const r of res.slice(0, 8)) console.log(`  ${pct(r.win).padStart(4)}  ${label(r.team)}`);
+  // --verbose: แสดงทุกทีมที่ชนะเกินเป้า (ไม่ใช่แค่ 8 อันดับแรก)
+  const shown = process.argv.includes('--verbose') ? res.filter((r) => r.win > WIN_GOAL) : res.slice(0, 8);
+  for (const r of shown) console.log(`  ${pct(r.win).padStart(4)}  ${label(r.team)}`);
   if (res.length > 8) console.log(`  ... แย่สุด: ${pct(res[res.length - 1].win)} ${label(res[res.length - 1].team)}`);
 
   goals.push([`ด่าน ${li + 1}: มีอย่างน้อย 3 ทีมที่ชนะเกิน 70% (ได้ ${winners.length})`, winners.length >= 3]);
   if (li === 0) goals.push([`ด่าน 1 ง่าย: อัตราชนะเฉลี่ยทุกทีม ≥ 50% (ได้ ${pct(avg)})`, avg >= 0.5]);
-  if (li === LEVELS.length - 1) {
+  if (LEVELS[li].boss) goals.push([`ด่านบอส ยาก: อัตราชนะเฉลี่ยทุกทีม ≤ 35% (ได้ ${pct(avg)})`, avg <= 0.35]);
+  if (li >= 2) {
     for (const k of UNIT_KINDS) {
       const mono = res.find((r) => r.team.every((x) => x === k));
       if (mono) goals.push([`ด่าน ${li + 1}: ${NAME[k]}ล้วน ชนะไม่เกิน 50% (ได้ ${pct(mono.win)})`, mono.win <= 0.5]);

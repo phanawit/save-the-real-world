@@ -325,3 +325,15 @@
   opacity: 0; transition: opacity 0.2s ease;
 }
 #hud .subtitle.on { opacity: 1; }
+
+/* ---------- หลอดเลือดบอส ---------- */
+#hud .bossbar { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(60vw, 620px); text-align: center; pointer-events: none; }
+#hud .bossbar .bname {
+  font-size: 18px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #ffb0a8;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(255, 40, 40, 0.6); margin-bottom: 4px;
+}
+#hud .bossbar .btrack {
+  height: 16px; border-radius: 8px; overflow: hidden; background: rgba(20, 6, 8, 0.85);
+  border: 2px solid #5a1018; box-shadow: 0 0 14px rgba(255, 40, 40, 0.45);
+}
+#hud .bossbar .bfill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff6b5a, #c4141c); transition: width 0.25s ease-out; }

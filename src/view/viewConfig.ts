@@ -79,6 +79,15 @@ export const LOOKS: Record<Atmosphere, Look> = {
     litWindows: 0.2, litColor: 0xffb45a, glass: 0x30303e,
     lampOn: true, stars: false, smoke: true, screen: 'off', exposure: 0.95,
   },
+  // ด่านบอส: แผนที่วัดญี่ปุ่น ฟ้าม่วงอมชมพูยามเย็น (ฟ้ามาจาก Sky_Dome ในไฟล์)
+  boss: {
+    skyTop: 0x2a1638, skyHorizon: 0xd06a7a,
+    fog: 0x5a3050, fogNear: 70, fogFar: 230,
+    hemiSky: 0xf0b8d0, hemiGround: 0x3a2030, hemiIntensity: 1.35,
+    sun: 0xffc08a, sunIntensity: 2.0, sunPos: [-30, 26, -40],
+    litWindows: 0.3, litColor: 0xffb45a, glass: 0x30303e,
+    lampOn: true, stars: false, smoke: false, screen: 'off', exposure: 1.0,
+  },
   // ด่าน 3: กลางคืน ไฟเมืองดับ มืดสุด
   night: {
     skyTop: 0x020308, skyHorizon: 0x0d1224,

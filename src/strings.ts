@@ -1,4 +1,4 @@
-import { CLASS_BUFF, type UnitClass, type UnitKind } from './config';
+import { CLASS_BUFF, LEVELS, type UnitClass, type UnitKind } from './config';
 
 /** All text the player sees (English) */
 export const S = {
@@ -15,7 +15,7 @@ export const S = {
   ],
   fakeNews: ['BREAKING!!', 'THEY HATE US!', 'TRUST NO ONE!'],
 
-  level: (n: number) => `Level ${n}`,
+  level: (n: number) => (LEVELS[n - 1]?.boss ? 'BOSS' : `Level ${n}`),
   budget: (left: number, total: number) => `${left}/${total}`,   // มีรูปเหรียญข้างหน้า (hud.css)
   price: (cost: number) => `${cost}`,   // มีรูปเหรียญต่อท้าย (hud.css)
   ours: (n: number) => `● Allies ${n}`,
@@ -34,7 +34,7 @@ export const S = {
   statHp: 'HP',
   skipKey: 'SPACE',
   selectLevel: 'Select level',
-  bossClip: 'Boss clip',
+  bossClip: 'Boss',
   home: '⌂ Home',
   skip: 'Skip',
   finish: 'FINISH!',
@@ -56,6 +56,7 @@ export const UNIT_TEXT: Record<UnitKind, { name: string; desc: string }> = {
   gunner: { name: 'Gunner', desc: 'Long range\nshoots drones' },
   drone: { name: 'Bomber', desc: 'Flies over\narea blast' },
   giant: { name: 'Giant', desc: 'Heavy smash\nknocks back' },
+  boss: { name: 'Oni Warlord', desc: 'Boss' },
 };
 
 export const CLASS_TEXT: Record<UnitClass, string> = {
