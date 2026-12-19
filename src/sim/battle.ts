@@ -382,7 +382,11 @@ export class Battle {
     this.events.push({ type: 'hit', id: t.id, x: t.x, y: t.y + (t.stats.flying ? 0 : 1), z: t.z, cause });
 
     const k = t.stats.flying ? DRONE_KNOCK : knock * (1 - t.stats.knockResist);
-    if (k > 0) {
+    if (by.kind === 'boss' && t.kind === 'giant') {
+      // ยักษ์ต้านแรงได้เกือบหมด แต่บอสยังดันให้ไถลถอยได้นิดหน่อย
+      t.vx += dx * knock * SIM.bossGiantKnock;
+      t.vz += dz * knock * SIM.bossGiantKnock;
+    } else if (k > 0) {
       t.vx += dx * k * 2.2;
       t.vz += dz * k * 2.2;
       if (k > 1.5) {

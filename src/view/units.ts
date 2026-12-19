@@ -320,7 +320,7 @@ export class UnitViews {
     if (v.flashing === on) return;
     v.flashing = on;
     for (const m of v.model.paintMats) {
-      if (on) { m.emissive.copy(WHITE); m.emissiveIntensity = 0.1; }   // กะพริบพอให้รู้ว่าโดน ไม่กลบเอฟเฟกต์
+      if (on) { m.emissive.copy(WHITE); m.emissiveIntensity = 1; }
       else {
         m.emissive.copy((m.userData.baseEmissive as THREE.Color | undefined) ?? new THREE.Color(0));
         m.emissiveIntensity = (m.userData.baseEmissiveIntensity as number | undefined) ?? 1;

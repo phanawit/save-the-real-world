@@ -34,7 +34,9 @@ export const BOSS_MOVES = {
 export const SIM = {
   dt: 1 / 60, timeLimit: 45, arenaHalfWidth: 16, arenaHalfLength: 16, droneHeight: 6,
   bulletSpeed: 30, bombFallSpeed: 12, shieldBlockRadius: 1.0, gravity: 22,
-  knockFriction: 6, getUpTime: 0.35, pushStrength: 6, retargetInterval: 0.4,
+  knockFriction: 6, getUpTime: 0.35,
+  /** บอสผลักยักษ์ถอยได้นิดหน่อย (ไถลบนพื้น ไม่ลอย): ความเร็ว = แรงท่า × ค่านี้ */
+  bossGiantKnock: 0.8, pushStrength: 6, retargetInterval: 0.4,
 };
 
 export const PLACE_ZONE = { minX: -15.2, maxX: 15.2, minZ: 2, maxZ: 15.2 };   // เต็มกรอบเส้นประของลาน (±15.5)
