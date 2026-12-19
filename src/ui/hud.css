@@ -316,15 +316,21 @@
 }
 #hud .home:hover { background: rgba(30, 40, 60, 0.9); }
 
-/* ---------- ซับไตเติลเสียงพากย์ (เหนือแถบดำล่าง) ---------- */
+/* ---------- ซับไตเติลเสียงพากย์ (ภาษาไทย เหนือแถบดำล่าง) ---------- */
 #hud .subtitle {
-  position: absolute; left: 50%; bottom: calc(11vh + 18px); z-index: 32; transform: translateX(-50%);
-  max-width: min(86vw, 1000px); padding: 6px 16px; border-radius: 8px; text-align: center; pointer-events: none;
-  font-size: clamp(18px, 2.2vw, 28px); font-weight: 700; line-height: 1.35; color: #fff;
-  background: rgba(0, 0, 0, 0.45); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
-  opacity: 0; transition: opacity 0.2s ease;
+  position: absolute; left: 50%; bottom: calc(11vh + 14px); z-index: 32; transform: translateX(-50%);
+  width: min(92vw, 1100px); padding: 14px 24px 12px; text-align: center; pointer-events: none;
+  font-family: 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif;
+  font-size: clamp(20px, 2.5vw, 34px); font-weight: 700; line-height: 1.6; letter-spacing: 0.01em; color: #fff;
+  /* แถบเงาจางๆ ไม่มีกรอบแข็ง + ขอบตัวหนังสือดำ อ่านชัดทุกฉาก */
+  background: radial-gradient(ellipse 60% 100% at 50% 60%, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 75%);
+  text-shadow: 0 0 2px #000, 0 2px 3px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8), 0 0 28px rgba(255, 60, 40, 0.25);
+  opacity: 0; transition: opacity 0.25s ease;
 }
 #hud .subtitle.on { opacity: 1; }
+/* ขึ้นบรรทัดใหม่: ค่อยๆ ลอยขึ้นมา */
+#hud .subtitle.pop { animation: subpop 0.35s ease-out; }
+@keyframes subpop { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------- หลอดเลือดบอส ---------- */
 #hud .bossbar { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(60vw, 620px); text-align: center; pointer-events: none; }

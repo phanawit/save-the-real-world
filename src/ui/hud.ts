@@ -257,7 +257,13 @@ export class Hud {
     if (t === this.subtitleText) return;
     this.subtitleText = t;
     this.subtitleEl.classList.toggle('on', !!t);
-    if (t) this.subtitleEl.textContent = t;
+    if (t) {
+      this.subtitleEl.textContent = t;
+      // เล่นอนิเมชันลอยขึ้นทุกครั้งที่เปลี่ยนบรรทัด
+      this.subtitleEl.classList.remove('pop');
+      void this.subtitleEl.offsetWidth;
+      this.subtitleEl.classList.add('pop');
+    }
   }
 
   /** จอวาบ (สี, มิลลิวินาที) */
