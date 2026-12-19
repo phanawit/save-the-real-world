@@ -51,6 +51,9 @@ interface Shot extends Projectile {
   owner: SimUnit;
   targetUnit: SimUnit | null;
   damage: number;
+  /** ระเบิด: ความเร็วแนวราบ (เหวี่ยงไปตกที่เป้า) */
+  vx?: number;
+  vz?: number;
 }
 
 const BULLET_HIT_DIST = 0.35;
@@ -273,12 +276,17 @@ export class Battle {
       case 'gunner':
         this.fire(u, t);
         break;
-      case 'drone':
+      case 'drone': {
+        // ทิ้งระเบิดจากระยะไกล: เหวี่ยงโค้งไปตกตรงจุดที่เป้ายืนตอนปล่อย (ตกถึงพื้นพร้อมเวลาเดิม)
+        const y0 = u.y - 0.4;
+        const fall = y0 / SIM.bombFallSpeed;
         this.shots.push({
-          id: this.nextShotId++, kind: 'bomb', team: u.team, x: u.x, y: u.y - 0.4, z: u.z,
-          tx: u.x, ty: 0, tz: u.z, owner: u, targetUnit: null, damage: u.stats.damage,
+          id: this.nextShotId++, kind: 'bomb', team: u.team, x: u.x, y: y0, z: u.z,
+          tx: t.x, ty: 0, tz: t.z, owner: u, targetUnit: null, damage: u.stats.damage,
+          vx: (t.x - u.x) / fall, vz: (t.z - u.z) / fall,
         });
         break;
+      }
       case 'giant': {
         // ทุบตรงหน้า ศูนย์กลางอยู่ระหว่างยักษ์กับเป้า
         const d = Math.hypot(t.x - u.x, t.z - u.z) || 1;
@@ -305,6 +313,8 @@ export class Battle {
     for (const s of this.shots) {
       if (s.kind === 'bomb') {
         s.y -= SIM.bombFallSpeed * dt;
+        s.x += (s.vx ?? 0) * dt;
+        s.z += (s.vz ?? 0) * dt;
         if (s.y <= 0) {
           this.events.push({ type: 'explode', x: s.x, z: s.z, r: s.owner.stats.splash });
           this.splash(s.owner, s.x, s.z, s.owner.stats.splash, s.damage, s.owner.stats.knockback, 'bomb', true);

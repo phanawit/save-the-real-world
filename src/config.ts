@@ -12,7 +12,7 @@ export const UNITS: Record<UnitKind, UnitStats> = {
   puncher: { cost: 1, hp: 100, damage: 5, interval: 0.5, range: 1.2, speed: 3.5, radius: 0.4, splash: 0, canHitAir: false, flying: false, knockback: 1.2, knockResist: 0 },
   shield: { cost: 2, hp: 400, damage: 14, interval: 1.0, range: 1.2, speed: 2.2, radius: 0.6, splash: 0, canHitAir: false, flying: false, knockback: 2.0, knockResist: 0.5 },
   gunner: { cost: 3, hp: 120, damage: 12, interval: 0.5, range: 12, speed: 2.5, radius: 0.4, splash: 0, canHitAir: true, flying: false, knockback: 0.6, knockResist: 0 },
-  drone: { cost: 4, hp: 100, damage: 45, interval: 2.0, range: 0.8, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
+  drone: { cost: 4, hp: 100, damage: 45, interval: 2.0, range: 4, speed: 3.0, radius: 0.5, splash: 2.0, canHitAir: false, flying: true, knockback: 4.0, knockResist: 1 },
   giant: { cost: 6, hp: 900, damage: 80, interval: 2.0, range: 2.4, speed: 1.5, radius: 1.0, splash: 1.8, canHitAir: false, flying: false, knockback: 7.0, knockResist: 0.9 },
   // บอส (ศัตรูอย่างเดียว): 3 ท่าใน BOSS_MOVES · interval = จังหวะออกท่า · damage = หมัด
   boss: { cost: 0, hp: 3200, damage: 70, interval: 1.4, range: 2.6, speed: 1.7, radius: 1.3, splash: 2.2, canHitAir: true, flying: false, knockback: 6.0, knockResist: 1 },

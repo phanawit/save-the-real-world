@@ -748,14 +748,14 @@ export class Game {
 
   /**
    * ระยะโจมตีเป็นช่อง: ช่องไหนมีส่วนใดอยู่ในระยะ ก็ไฮไลต์ช่องนั้น (ทั้งฝั่งเราและฝั่งศัตรู)
-   * โดรน = วงระเบิดที่ทิ้งลงพื้น · ไม่นับช่องที่หุ่นยืนเอง
+   * โดรน = ระยะทิ้งระเบิด + วงระเบิด · ไม่นับช่องที่หุ่นยืนเอง
    */
   private showRange(kind: UnitKind, ux: number, uz: number): void {
     const key = `${kind}|${ux.toFixed(2)}|${uz.toFixed(2)}`;
     if (key === this.rangeKey) return;
     this.rangeKey = key;
     const st = UNITS[kind];
-    const reach = kind === 'drone' ? st.splash : st.range;
+    const reach = kind === 'drone' ? st.range + st.splash : st.range;   // โดรน: ระยะทิ้งระเบิด + รัศมีระเบิด
     const m = new THREE.Matrix4();
     let n = 0;
     for (let r = 0; r < RANGE_GRID.rows; r++) {
