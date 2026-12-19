@@ -16,7 +16,20 @@ export interface UnitState {       // SimUnit ใช้แทนได้ตร�
 export interface UnitFx {
   dust(x: number, z: number): void;
   sparkle(x: number, y: number, z: number): void;
+  /** ก้อนแสงเดี่ยว (ใช้ทำรอยเหวี่ยงอาวุธ) */
+  trail(x: number, y: number, z: number, color: number, size: number, life?: number, add?: boolean): void;
 }
+
+/** รอยเหวี่ยงอาวุธตอนโจมตี: นานเท่าไร (วินาที) ขนาดแสง และใช้มือไหน (บอส = ใบดาบ) */
+const SWING: Partial<Record<UnitKind, { dur: number; size: number; life: number; sword?: boolean }>> = {
+  puncher: { dur: 0.36, size: 0.26, life: 0.22 },
+  shield: { dur: 0.45, size: 0.3, life: 0.22 },
+  giant: { dur: 0.85, size: 0.42, life: 0.26 },
+  boss: { dur: 1.1, size: 0.34, life: 0.24, sword: true },
+};
+const SWING_COLOR = { blue: 0x7fdcff, red: 0xff6a4a, boss: 0xff2a1a } as const;
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
 
 type Mode = 'normal' | 'wait' | 'rise' | 'dance';
 
@@ -56,6 +69,10 @@ interface View {
   look: EyeLook;
   // อื่นๆ
   lastSinceAttack: number;
+  /** เวลาที่เหลือของรอยเหวี่ยงอาวุธ · ตำแหน่งจุดก่อนหน้า (ให้รอยต่อเนื่อง) */
+  swingT: number;
+  swingPrev: THREE.Vector3[];
+  bones: { l: THREE.Object3D | null; r: THREE.Object3D | null; rf: THREE.Object3D | null } | null;
   punchSide: number;
   flashing: boolean;
   armPose: Pose[];
@@ -248,6 +265,7 @@ export class UnitViews {
       yaw: s.facing,
       tiltX: 0, tiltZ: 0, vTiltX: 0, vTiltZ: 0,
       spin: 0, wasAirborne: s.airborne, droneLean: 0, rotorAngle: Math.random() * 6,
+      swingT: 0, swingPrev: [], bones: null,
       dead: false, fallT: 0, fallP: 0, fallAxis: new THREE.Vector3(1, 0, 0), fallTurns: 1,
       dropY: null, dropV: 0, clipDeath: false,
       mode: this.celebrating ? 'dance' : 'normal', waitT: 0, riseP: 0, convert: false, convertT: -1, danceT: 0,
@@ -302,7 +320,7 @@ export class UnitViews {
     if (v.flashing === on) return;
     v.flashing = on;
     for (const m of v.model.paintMats) {
-      if (on) { m.emissive.copy(WHITE); m.emissiveIntensity = 1; }
+      if (on) { m.emissive.copy(WHITE); m.emissiveIntensity = 0.1; }   // กะพริบพอให้รู้ว่าโดน ไม่กลบเอฟเฟกต์
       else {
         m.emissive.copy((m.userData.baseEmissive as THREE.Color | undefined) ?? new THREE.Color(0));
         m.emissiveIntensity = (m.userData.baseEmissiveIntensity as number | undefined) ?? 1;
@@ -316,6 +334,47 @@ export class UnitViews {
     v.model.setSymbol('blue');
     const s = v.state;
     this.fx.sparkle(s.x, v.model.root.position.y + v.model.height * 0.6, s.z);
+  }
+
+  /** วาดรอยเหวี่ยง: แสงเรืองตามกำปั้นทั้งสองข้าง (บอส = ตามใบดาบ) ต่อจุดเดิมให้เป็นเส้นต่อเนื่อง */
+  private swingTrail(v: View): void {
+    const sw = SWING[v.kind];
+    if (!sw) return;
+    if (!v.bones) {
+      const r = v.model.root;
+      const find = (n: string): THREE.Object3D | null => r.getObjectByName('mixamorig' + n) ?? r.getObjectByName('mixamorig:' + n) ?? null;
+      v.bones = { l: find('LeftHand'), r: find('RightHand'), rf: find('RightForeArm') };
+    }
+    const b = v.bones;
+    const color = v.kind === 'boss' ? SWING_COLOR.boss : v.team === 0 ? SWING_COLOR.blue : SWING_COLOR.red;
+    const pts: THREE.Vector3[] = [];
+    if (sw.sword) {
+      // ใบดาบ: จากมือขวา ยื่นไปตามทิศแขนท่อนล่าง ยาวราวครึ่งตัว
+      if (!b.r || !b.rf) return;
+      b.r.updateWorldMatrix(true, false);
+      b.r.getWorldPosition(_a);
+      b.rf.getWorldPosition(_b);
+      const dir = _a.clone().sub(_b).normalize();
+      const len = v.model.height * 0.55;
+      for (let i = 1; i <= 4; i++) pts.push(_a.clone().addScaledVector(dir, (len * i) / 4));
+    } else {
+      for (const bone of [b.l, b.r]) {
+        if (!bone) continue;
+        bone.updateWorldMatrix(true, false);
+        pts.push(bone.getWorldPosition(new THREE.Vector3()));
+      }
+    }
+    pts.forEach((p, i) => {
+      const prev = v.swingPrev[i];
+      // ต่อจากจุดก่อนหน้าเป็นช่วงๆ (เหวี่ยงเร็วก็ไม่ขาดเป็นจุด)
+      const steps = prev ? Math.min(6, Math.ceil(prev.distanceTo(p) / (sw.size * 0.8))) : 1;
+      for (let k = 1; k <= steps; k++) {
+        const q = prev ? prev.clone().lerp(p, k / steps) : p;
+        this.fx.trail(q.x, q.y, q.z, color, sw.size, sw.life);
+        if (sw.sword && k === steps) this.fx.trail(q.x, q.y, q.z, 0xffd0c0, sw.size * 0.4, sw.life * 0.7);   // แกนขาวร้อน
+      }
+      v.swingPrev[i] = p.clone();
+    });
   }
 
   private updateView(v: View, dt: number, camPos: THREE.Vector3, camQuat: THREE.Quaternion): void {
@@ -465,6 +524,12 @@ export class UnitViews {
     if (m.anim) {
       if (!v.dead && s.sinceAttack < v.lastSinceAttack - 1e-6) m.anim.attack(s.move);
       m.anim.update(dt, !v.dead && !dancing && s.moving, !v.dead && !dancing);
+    }
+    // รอยเหวี่ยงอาวุธ: เริ่มตอนออกท่า วาดตามกระดูกมือ (หลังอัปเดตท่าแล้ว)
+    if (!v.dead && s.sinceAttack < v.lastSinceAttack - 1e-6) { const sw = SWING[v.kind]; if (sw) { v.swingT = sw.dur; v.swingPrev = []; } }
+    if (v.swingT > 0) {
+      v.swingT -= dt;
+      if (v.dead || dancing) v.swingT = 0; else this.swingTrail(v);
     }
     v.lastSinceAttack = s.sinceAttack;
     v.wasAirborne = s.airborne;
