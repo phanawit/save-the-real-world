@@ -27,7 +27,7 @@ function angleDelta(a: number, b: number): number {
 
 /**
  * กล้องที่ผู้เล่นคุม: WASD เลื่อนขนานพื้น, คลิกขวาลากหมุน, ล้อเมาส์ซูม, R รีเซ็ต
- * จอสัมผัส: นิ้วเดียวลาก = เลื่อน, สองนิ้ว = บีบซูม / บิดหมุน / ลากขึ้นลงปรับมุมก้ม, แตะ = onTap
+ * จอสัมผัส: นิ้วเดียวลาก = หมุนมุมกล้อง (เหมือนคลิกขวาลาก), สองนิ้ว = บีบซูม / บิดหมุน, แตะ = onTap
  *   ลากจากฝั่งซ้ายของจอ = อนาล็อก (แทน WASD) โผล่ตรงจุดที่เริ่มลาก ปล่อยนิ้วแล้วหายไป
  * ใช้ KeyboardEvent.code เพื่อให้ทำงานได้ตอนแป้นพิมพ์เป็นภาษาไทย
  */
@@ -268,20 +268,6 @@ export class CameraController {
     return { d: Math.hypot(q.x - p.x, q.y - p.y), a: Math.atan2(q.y - p.y, q.x - p.x), my: (p.y + q.y) / 2 };
   }
 
-  /** เลื่อนกล้องตามนิ้ว: พื้นใต้นิ้วเลื่อนตามนิ้วพอดีโดยประมาณ */
-  private panBy(dx: number, dy: number): void {
-    const h = this.dom.clientHeight || window.innerHeight;
-    const s = Math.max(0.3, Math.sin(-this.pitch));
-    const k = (2 * (this.pos.y / s) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / h;
-    const r = -dx * k, f = (dy * k) / s;
-    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-    // หน้า = (-sin yaw, -cos yaw), ขวา = (cos yaw, -sin yaw)
-    this.pos.x += cy * r - sy * f;
-    this.pos.z += -sy * r - cy * f;
-    this.focusing = false;
-    this.apply();
-  }
-
   private showStick(on: boolean): void {
     if (!this.stickEl) {
       this.stickEl = document.createElement('div');
@@ -335,7 +321,13 @@ export class CameraController {
     const active = this.enabled && !this.orbit;
     if (this.touches.size === 1) {
       if (!this.touchMoved && Math.hypot(t.x - t.sx, t.y - t.sy) > 12) this.touchMoved = true;
-      if (this.touchMoved && active) this.panBy(dx, dy);
+      // ลากนิ้วเดียว = หมุนมุมกล้อง (เหมือนคลิกขวาลากบนคอม)
+      if (this.touchMoved && active) {
+        this.focusing = false;
+        this.yaw -= dx * CAMERA.rotateSpeed;
+        this.pitch = clamp(this.pitch - dy * CAMERA.rotateSpeed, CAMERA.minPitch, CAMERA.maxPitch);
+        this.apply();
+      }
       return;
     }
     const p = this.pinchState();
