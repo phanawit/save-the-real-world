@@ -9,6 +9,10 @@ const MOVE_CODES: Record<string, [number, number]> = {
   KeyD: [0, 1],
 };
 
+/** อนาล็อก: รัศมีที่ดันสุด (px) และความกว้างโซนฝั่งซ้ายที่เริ่มลากได้ (สัดส่วนจอ) */
+const STICK_R = 50;
+const STICK_ZONE = 0.4;
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -24,6 +28,7 @@ function angleDelta(a: number, b: number): number {
 /**
  * กล้องที่ผู้เล่นคุม: WASD เลื่อนขนานพื้น, คลิกขวาลากหมุน, ล้อเมาส์ซูม, R รีเซ็ต
  * จอสัมผัส: นิ้วเดียวลาก = เลื่อน, สองนิ้ว = บีบซูม / บิดหมุน / ลากขึ้นลงปรับมุมก้ม, แตะ = onTap
+ *   ลากจากฝั่งซ้ายของจอ = อนาล็อก (แทน WASD) โผล่ตรงจุดที่เริ่มลาก ปล่อยนิ้วแล้วหายไป
  * ใช้ KeyboardEvent.code เพื่อให้ทำงานได้ตอนแป้นพิมพ์เป็นภาษาไทย
  */
 export class CameraController {
@@ -58,6 +63,10 @@ export class CameraController {
   private touchMulti = false;
   private touchMoved = false;
   private pinch = { d: 0, a: 0, my: 0 };
+  /** อนาล็อกฝั่งซ้าย: on = ลากเกินระยะแล้ว (ก่อนหน้านั้นยังนับเป็นการแตะได้) */
+  private stick: { id: number; sx: number; sy: number; x: number; y: number; on: boolean } | null = null;
+  private stickEl: HTMLElement | null = null;
+  private knobEl: HTMLElement | null = null;
 
   constructor(dom: HTMLElement) {
     this.dom = dom;
@@ -140,6 +149,20 @@ export class CameraController {
         }
       }
     }
+    // อนาล็อก: ดันมากเร็วมาก (เต็มวง = เร็วเท่า WASD)
+    const st = this.stick;
+    if (this.enabled && st?.on) {
+      let ax = (st.x - st.sx) / STICK_R, ay = (st.y - st.sy) / STICK_R;
+      const m = Math.hypot(ax, ay);
+      if (m > 1) { ax /= m; ay /= m; }
+      if (m > 0.12) {
+        this.focusing = false;
+        const step = CAMERA.moveSpeed * dt;
+        const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+        this.pos.x += (sy * ay + cy * ax) * step;
+        this.pos.z += (cy * ay - sy * ax) * step;
+      }
+    }
     if (f !== 0 || r !== 0) {
       this.focusing = false;
       const len = Math.hypot(f, r); // ทแยงไม่เร็วกว่าตรง
@@ -216,6 +239,7 @@ export class CameraController {
   private clearInput(): void {
     this.keys.clear();
     this.touches.clear();
+    if (this.stick) { this.stick = null; this.showStick(false); }
     this.endDrag();
   }
 
@@ -258,7 +282,38 @@ export class CameraController {
     this.apply();
   }
 
+  private showStick(on: boolean): void {
+    if (!this.stickEl) {
+      this.stickEl = document.createElement('div');
+      this.stickEl.className = 'vstick';
+      this.knobEl = document.createElement('div');
+      this.knobEl.className = 'knob';
+      this.stickEl.appendChild(this.knobEl);
+      document.body.appendChild(this.stickEl);
+    }
+    const st = this.stick;
+    if (on && st) {
+      this.stickEl.style.transform = `translate(${st.sx}px, ${st.sy}px)`;
+      let kx = st.x - st.sx, ky = st.y - st.sy;
+      const m = Math.hypot(kx, ky);
+      if (m > STICK_R) { kx *= STICK_R / m; ky *= STICK_R / m; }
+      this.knobEl!.style.transform = `translate(${kx}px, ${ky}px)`;
+    }
+    this.stickEl.classList.toggle('on', on);
+  }
+
   private touchDown(e: PointerEvent): void {
+    const w = this.dom.clientWidth || window.innerWidth;
+    if (this.stick && !this.stick.on) {
+      // นิ้วที่สองลงก่อนอนาล็อกเริ่ม: ถือว่าเป็นท่าสองนิ้ว (ซูม/หมุน) แทน
+      const s = this.stick;
+      this.stick = null;
+      this.touches.set(s.id, { x: s.x, y: s.y, sx: s.sx, sy: s.sy });
+    } else if (!this.stick && this.touches.size === 0 && this.enabled && !this.orbit && e.clientX < w * STICK_ZONE) {
+      this.stick = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, on: false };
+      try { this.dom.setPointerCapture(e.pointerId); } catch { /* ไม่เป็นไร */ }
+      return;
+    }
     this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
     try { this.dom.setPointerCapture(e.pointerId); } catch { /* ไม่เป็นไร */ }
     if (this.touches.size === 1) { this.touchMulti = false; this.touchMoved = false; }
@@ -266,6 +321,13 @@ export class CameraController {
   }
 
   private touchMove(e: PointerEvent): void {
+    const st = this.stick;
+    if (st && e.pointerId === st.id) {
+      st.x = e.clientX; st.y = e.clientY;
+      if (!st.on && Math.hypot(st.x - st.sx, st.y - st.sy) > 12) st.on = true;
+      if (st.on) this.showStick(true);
+      return;
+    }
     const t = this.touches.get(e.pointerId);
     if (!t) return;
     const dx = e.clientX - t.x, dy = e.clientY - t.y;
@@ -292,6 +354,13 @@ export class CameraController {
   }
 
   private touchUp(e: PointerEvent, cancel: boolean): void {
+    const st = this.stick;
+    if (st && e.pointerId === st.id) {
+      this.stick = null;
+      this.showStick(false);
+      if (!st.on && !cancel && this.touches.size === 0) this.onTap?.(e.clientX, e.clientY);
+      return;
+    }
     if (!this.touches.delete(e.pointerId)) return;
     if (this.touches.size === 0) {
       if (!cancel && !this.touchMulti && !this.touchMoved) this.onTap?.(e.clientX, e.clientY);

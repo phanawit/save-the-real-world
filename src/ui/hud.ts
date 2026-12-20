@@ -1,7 +1,7 @@
 import './hud.css';
 import { BUFF_MIN, CARD_ORDER, UNITS, UNIT_CLASSES, UNIT_KINDS, UNIT_RATING, classOf, type UnitClass, type UnitKind } from '../config';
 import { CLASS_TEXT, S, UNIT_TEXT, buffText } from '../strings';
-import { IS_TOUCH } from '../device';
+import { IS_STANDALONE, IS_TOUCH, canFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from '../device';
 
 const UI = import.meta.env.BASE_URL + 'ui/units/';
 const PORTRAIT: Record<UnitKind, string> = {
@@ -87,6 +87,8 @@ export class Hud {
   private finishEl: HTMLElement;
   private subtitleEl!: HTMLElement;
   private subtitleText = '';
+  private toastEl!: HTMLElement;
+  private toastTimer = 0;
 
   constructor(parent: HTMLElement, h: HudHandlers) {
     this.root.id = 'hud';
@@ -116,6 +118,19 @@ export class Hud {
     this.tutorial = el('div', 'tutorial hidden', this.root);
     this.soundBtn = el('button', 'sound', this.root);
     this.soundBtn.addEventListener('click', () => h.onMute());
+    // ปุ่มเต็มจอ (ซ่อนแถบเบราว์เซอร์) · iPhone สั่งเต็มจอไม่ได้: บอกวิธี Add to Home Screen แทน
+    if (!IS_STANDALONE) {
+      const fs = el('button', 'fsbtn', this.root);
+      fs.setAttribute('aria-label', S.fullscreen);
+      fs.title = S.fullscreen;
+      const sync = (): void => { fs.classList.toggle('on', isFullscreen()); };
+      onFullscreenChange(sync);
+      fs.addEventListener('click', () => {
+        if (canFullscreen()) toggleFullscreen();
+        else this.toast(`${S.fsIosHint}\n${S.fsIosHintTh}`);
+      });
+    }
+    this.toastEl = el('div', 'toast', this.root);
 
     // แถบล่าง
     this.build = el('div', 'build hidden', this.root);
@@ -311,6 +326,16 @@ export class Hud {
     if (!name) return;
     if (this.bossName.textContent !== name) this.bossName.textContent = name;
     this.bossFill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+  }
+
+  /** ข้อความสั้นกลางจอ หายเองใน 5 วินาที (แตะเพื่อปิด) */
+  toast(text: string): void {
+    const t = this.toastEl;
+    t.textContent = text;
+    t.classList.add('on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => t.classList.remove('on'), 5000);
+    t.onclick = () => t.classList.remove('on');
   }
 
   showHome(on: boolean): void { this.homeBtn.classList.toggle('hidden', !on); }

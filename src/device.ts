@@ -10,3 +10,42 @@ export function enterMobileFullscreen(): void {
     .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
     .catch(() => { /* เบราว์เซอร์ไม่ยอม: เล่นแบบไม่เต็มจอ */ });
 }
+
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => Promise<void> };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+
+/** เปิดเป็นแอปจากหน้าจอโฮมอยู่แล้ว (เต็มจออยู่แล้ว ไม่ต้องมีปุ่ม) */
+export const IS_STANDALONE = typeof window !== 'undefined' &&
+  (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+/** เบราว์เซอร์นี้สั่งเต็มจอได้ไหม (iPhone Safari ไม่ได้) */
+export function canFullscreen(): boolean {
+  const d = document as FsDoc;
+  return !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+}
+
+export function isFullscreen(): boolean {
+  const d = document as FsDoc;
+  return !!(d.fullscreenElement || d.webkitFullscreenElement);
+}
+
+/** สลับเต็มจอ (ต้องเรียกตอนผู้เล่นกดปุ่ม) · มือถือ: ล็อกแนวนอนด้วยถ้าทำได้ */
+export function toggleFullscreen(): void {
+  const d = document as FsDoc;
+  if (isFullscreen()) {
+    void (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.())?.catch(() => {});
+    return;
+  }
+  const el = document.documentElement as FsEl;
+  const req = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.();
+  void req?.then(() => {
+    if (IS_TOUCH) return (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+  }).catch(() => {});
+}
+
+/** เรียก f ทุกครั้งที่เข้า/ออกเต็มจอ */
+export function onFullscreenChange(f: () => void): void {
+  document.addEventListener('fullscreenchange', f);
+  document.addEventListener('webkitfullscreenchange', f);
+}
