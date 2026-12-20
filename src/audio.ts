@@ -121,13 +121,13 @@ export class Sfx {
     a.volume = MUSIC_VOL;
     a.muted = this.muted;
     a.play().catch(() => {
+      // มือถือนับว่าผู้เล่นแตะจอตอนยกนิ้ว (pointerup/touchend) ไม่ใช่ตอนกดลง
+      const evs = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
       const retry = (): void => {
-        window.removeEventListener('pointerdown', retry, true);
-        window.removeEventListener('keydown', retry, true);
-        if (this.wantMusic) void a.play().catch(() => {});
+        if (!this.wantMusic) { evs.forEach((n) => window.removeEventListener(n, retry, true)); return; }
+        a.play().then(() => evs.forEach((n) => window.removeEventListener(n, retry, true))).catch(() => {});
       };
-      window.addEventListener('pointerdown', retry, true);
-      window.addEventListener('keydown', retry, true);
+      evs.forEach((n) => window.addEventListener(n, retry, true));
     });
   }
 
@@ -137,10 +137,12 @@ export class Sfx {
     const a = this.music;
     if (!a || a.paused) return;
     clearInterval(this.musicFade);
-    const step = 50, dec = (a.volume / ms) * step;
+    // นับตามเวลา: iPhone ไม่ให้ปรับ volume (ค่าไม่ลด) ถ้ารอให้ volume เป็น 0 เพลงจะไม่หยุดเลย
+    const step = 50, v0 = a.volume, t0 = performance.now();
     this.musicFade = window.setInterval(() => {
-      a.volume = Math.max(0, a.volume - dec);
-      if (a.volume <= 0.001) { clearInterval(this.musicFade); a.pause(); a.currentTime = 0; }
+      const k = (performance.now() - t0) / ms;
+      a.volume = Math.max(0, v0 * (1 - k));
+      if (k >= 1) { clearInterval(this.musicFade); a.pause(); a.currentTime = 0; }
     }, step);
   }
 

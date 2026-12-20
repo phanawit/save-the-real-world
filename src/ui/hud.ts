@@ -1,6 +1,7 @@
 import './hud.css';
 import { BUFF_MIN, CARD_ORDER, UNITS, UNIT_CLASSES, UNIT_KINDS, UNIT_RATING, classOf, type UnitClass, type UnitKind } from '../config';
 import { CLASS_TEXT, S, UNIT_TEXT, buffText } from '../strings';
+import { IS_TOUCH } from '../device';
 
 const UI = import.meta.env.BASE_URL + 'ui/units/';
 const PORTRAIT: Record<UnitKind, string> = {
@@ -21,6 +22,10 @@ export interface HudHandlers {
   onFight(): void;
   onClear(): void;
   onMute(): void;
+  /** ข้ามคัตซีน / คลิปบอส (ปุ่ม Skip บนจอ) */
+  onSkip(): void;
+  /** กล้องกลับมุมเริ่มต้น (ปุ่มบนจอสัมผัส) */
+  onResetCamera(): void;
 }
 
 export interface TopInfo {
@@ -85,6 +90,7 @@ export class Hud {
 
   constructor(parent: HTMLElement, h: HudHandlers) {
     this.root.id = 'hud';
+    this.root.classList.toggle('touch', IS_TOUCH);
     parent.appendChild(this.root);
 
     // แถบบน
@@ -93,7 +99,13 @@ export class Hud {
     // วิธีควบคุมกล้อง: รูปปุ่ม/เมาส์ + คำสั้นๆ
     this.help = el('div', 'help hidden', this.root);
     this.help.setAttribute('aria-label', S.cameraHelp);
-    for (const [file, label] of [['move', S.helpMove], ['rotate', S.helpRotate], ['zoom', S.helpZoom], ['reset', S.helpReset]] as const) {
+    if (IS_TOUCH) {
+      // จอสัมผัส: คำแนะนำท่านิ้ว + ปุ่มรีเซ็ตกล้อง
+      el('div', 'tchip', this.help, S.touchMove);
+      el('div', 'tchip', this.help, S.touchTurn);
+      el('button', 'tchip treset', this.help, S.touchReset).addEventListener('click', () => h.onResetCamera());
+    }
+    else for (const [file, label] of [['move', S.helpMove], ['rotate', S.helpRotate], ['zoom', S.helpZoom], ['reset', S.helpReset]] as const) {
       const item = el('div', `hitem ${file}`, this.help);
       const img = el('img', '', item);
       img.src = `${import.meta.env.BASE_URL}ui/controls/${file}.png`;
@@ -210,9 +222,15 @@ export class Hud {
     this.cine = el('div', 'cine', this.root);
     el('div', 'bar top', this.cine);
     const bottom = el('div', 'bar bottom', this.cine);
-    this.cineSkip = el('div', 'skip hidden', bottom);
-    el('span', 'keycap', this.cineSkip, S.skipKey);
-    el('span', '', this.cineSkip, S.skip);
+    this.cineSkip = el('button', 'skip hidden', bottom);
+    if (!IS_TOUCH) el('span', 'keycap', this.cineSkip, S.skipKey);
+    el('span', '', this.cineSkip, IS_TOUCH ? `${S.skip} ▶` : S.skip);
+    this.cineSkip.addEventListener('click', () => h.onSkip());
+    // มือถือแนวตั้ง: บอกให้หมุนเป็นแนวนอน
+    const rot = el('div', 'rotate', this.root);
+    el('div', 'ricon', rot, '📱');
+    el('div', 'rtext', rot, S.rotatePhone);
+    el('div', 'rtext th', rot, S.rotatePhoneTh);
     this.flashEl = el('div', 'screenflash', this.root);
     this.finishEl = el('div', 'finish hidden', this.root);
     this.subtitleEl = el('div', 'subtitle', this.root);
@@ -316,6 +334,9 @@ export class Hud {
     const root = el('div', 'cutscene', this.root);
     this.cutsceneEl = root;
     const stage = el('div', 'stage', root);
+    // ฉากออกแบบไว้ 900×560: จอเล็ก (มือถือ) ย่อทั้งฉากให้พอดีจอ
+    const fit = Math.min(1, window.innerWidth / 900, window.innerHeight / 560);
+    if (fit < 1) stage.style.transform = `scale(${fit})`;
     el('h2', '', stage, S.cutsceneHeading);
     const mon = el('div', 'monitor', stage);
     el('div', '', mon, S.cutscenePrompt);

@@ -2,6 +2,7 @@
 // กันกระตุก: โหลดคลิป/เพลงล่วงหน้าตั้งแต่ด่าน 3 (preload) และบอกเกมเมื่อคลิปโหลดครบ
 // เกมจะได้เริ่มโหลดแผนที่บอสหลังจากนั้น ไม่แย่งเน็ตกับคลิป
 import { S } from '../strings';
+import { IS_TOUCH } from '../device';
 
 const VIDEO = 'video/boss-reveal.mp4';
 const MUSIC = 'sfx/boss-music.mp3';
@@ -48,6 +49,24 @@ function makeMusic(): HTMLAudioElement {
   return a;
 }
 
+/**
+ * iPhone/Android: เสียงที่ไม่ได้เริ่มจากการแตะจอจะถูกบล็อก แต่คลิปบอสเล่นเองหลังชนะด่าน 3
+ * แตะจอครั้งแรกเมื่อไร ให้เล่นเพลงบอสแบบเงียบแล้วหยุดทันที เบราว์เซอร์จะยอมให้เล่นทีหลังได้
+ */
+function primeMusicOnTap(): void {
+  const evs = ['pointerup', 'touchend', 'click', 'keydown'];
+  const prime = (): void => {
+    evs.forEach((n) => window.removeEventListener(n, prime, true));
+    if (!preMusic) preMusic = makeMusic();
+    const a = preMusic;
+    if (!a.paused) return;
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+  };
+  evs.forEach((n) => window.addEventListener(n, prime, true));
+}
+primeMusicOnTap();
+
 export class BossReveal {
   /** เริ่มโหลดคลิปและเพลงล่วงหน้า (เรียกตอนเริ่มด่าน 3) */
   static preload(): void {
@@ -80,9 +99,10 @@ export class BossReveal {
     wait.className = 'bwait';
     wait.textContent = S.loading;
     this.root.appendChild(wait);
-    const skip = document.createElement('div');
+    const skip = document.createElement('button');
     skip.className = 'skip';
-    skip.innerHTML = `<span class="keycap">${S.skipKey}</span><span>${S.skip}</span>`;
+    skip.innerHTML = IS_TOUCH ? `<span>${S.skip} ▶</span>` : `<span class="keycap">${S.skipKey}</span><span>${S.skip}</span>`;
+    skip.addEventListener('click', () => this.finish());
     this.root.appendChild(skip);
     parent.appendChild(this.root);
     window.setTimeout(() => this.root.classList.add('wait'), 30);   // จอดำ + Loading ระหว่างรอคลิปโหลดครบ
@@ -121,10 +141,12 @@ export class BossReveal {
     this.done = true;
     this.covering = false;
     this.root.classList.remove('on');
-    const a = this.music, step = 50, dec = (a.volume / 1200) * step;
+    // นับตามเวลา (iPhone ปรับ volume ไม่ได้ ค่าไม่ลด)
+    const a = this.music, step = 50, v0 = a.volume, t0 = performance.now();
     this.fadeTimer = window.setInterval(() => {
-      a.volume = Math.max(0, a.volume - dec);
-      if (a.volume <= 0.001) { clearInterval(this.fadeTimer); a.pause(); }
+      const k = (performance.now() - t0) / 1200;
+      a.volume = Math.max(0, v0 * (1 - k));
+      if (k >= 1) { clearInterval(this.fadeTimer); a.pause(); }
     }, step);
     window.setTimeout(() => {
       this.video.pause();

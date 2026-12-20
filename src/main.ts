@@ -10,6 +10,7 @@ import { City, loadCityModel } from './view/city';
 import { Effects } from './view/effects';
 import { UnitViews } from './view/units';
 import { loadUnitModels } from './view/models';
+import { IS_TOUCH } from './device';
 
 declare global {
   interface Window { __game?: Game; __render?: () => void; __renderer?: THREE.WebGLRenderer }
@@ -19,7 +20,8 @@ async function main(): Promise<void> {
   const app = document.getElementById('app')!;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(1);
+  // มือถือจอละเอียดสูง: วาดละเอียดขึ้นนิดหน่อยให้คม แต่ไม่เต็มความละเอียดจอ (เครื่องจะร้อน/กระตุก)
+  renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio || 1, 1.25) : 1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

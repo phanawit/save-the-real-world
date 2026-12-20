@@ -2,13 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Save the World" />
   <title>SAVE THE REAL WORLD</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #07080c;
       font-family: 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif; }
     #app { position: fixed; inset: 0; }
-    #app canvas { display: block; }
+    #app canvas { display: block; touch-action: none; }
+    /* มือถือ: ไม่ซูมหน้า ไม่เลือกข้อความ ไม่มีกรอบสีตอนแตะ ไม่เด้งเมื่อเลื่อน */
+    html, body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   </style>
 </head>
 <body>

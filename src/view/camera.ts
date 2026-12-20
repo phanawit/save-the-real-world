@@ -23,6 +23,7 @@ function angleDelta(a: number, b: number): number {
 
 /**
  * กล้องที่ผู้เล่นคุม: WASD เลื่อนขนานพื้น, คลิกขวาลากหมุน, ล้อเมาส์ซูม, R รีเซ็ต
+ * จอสัมผัส: นิ้วเดียวลาก = เลื่อน, สองนิ้ว = บีบซูม / บิดหมุน / ลากขึ้นลงปรับมุมก้ม, แตะ = onTap
  * ใช้ KeyboardEvent.code เพื่อให้ทำงานได้ตอนแป้นพิมพ์เป็นภาษาไทย
  */
 export class CameraController {
@@ -51,6 +52,12 @@ export class CameraController {
   private focusYaw = 0;
   private focusPitch = 0;
   private readonly tmp = new THREE.Vector3();
+  /** แตะจอนิ้วเดียวโดยไม่ลาก (เกมใช้วางหุ่น) */
+  onTap: ((x: number, y: number) => void) | null = null;
+  private touches = new Map<number, { x: number; y: number; sx: number; sy: number }>();
+  private touchMulti = false;
+  private touchMoved = false;
+  private pinch = { d: 0, a: 0, my: 0 };
 
   constructor(dom: HTMLElement) {
     this.dom = dom;
@@ -64,7 +71,7 @@ export class CameraController {
     dom.addEventListener('pointerdown', this.onPointerDown);
     dom.addEventListener('pointermove', this.onPointerMove);
     dom.addEventListener('pointerup', this.onPointerUp);
-    dom.addEventListener('pointercancel', this.onPointerUp);
+    dom.addEventListener('pointercancel', this.onPointerCancel);
     dom.addEventListener('lostpointercapture', this.onLostCapture);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('keydown', this.onKeyDown);
@@ -181,7 +188,7 @@ export class CameraController {
     dom.removeEventListener('pointerdown', this.onPointerDown);
     dom.removeEventListener('pointermove', this.onPointerMove);
     dom.removeEventListener('pointerup', this.onPointerUp);
-    dom.removeEventListener('pointercancel', this.onPointerUp);
+    dom.removeEventListener('pointercancel', this.onPointerCancel);
     dom.removeEventListener('lostpointercapture', this.onLostCapture);
     dom.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('keydown', this.onKeyDown);
@@ -208,6 +215,7 @@ export class CameraController {
 
   private clearInput(): void {
     this.keys.clear();
+    this.touches.clear();
     this.endDrag();
   }
 
@@ -227,7 +235,91 @@ export class CameraController {
     e.preventDefault();
   };
 
+  // ---------- จอสัมผัส ----------
+
+  private pinchState(): { d: number; a: number; my: number } | null {
+    const t = [...this.touches.values()];
+    if (t.length < 2) return null;
+    const [p, q] = t;
+    return { d: Math.hypot(q.x - p.x, q.y - p.y), a: Math.atan2(q.y - p.y, q.x - p.x), my: (p.y + q.y) / 2 };
+  }
+
+  /** เลื่อนกล้องตามนิ้ว: พื้นใต้นิ้วเลื่อนตามนิ้วพอดีโดยประมาณ */
+  private panBy(dx: number, dy: number): void {
+    const h = this.dom.clientHeight || window.innerHeight;
+    const s = Math.max(0.3, Math.sin(-this.pitch));
+    const k = (2 * (this.pos.y / s) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / h;
+    const r = -dx * k, f = (dy * k) / s;
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    // หน้า = (-sin yaw, -cos yaw), ขวา = (cos yaw, -sin yaw)
+    this.pos.x += cy * r - sy * f;
+    this.pos.z += -sy * r - cy * f;
+    this.focusing = false;
+    this.apply();
+  }
+
+  private touchDown(e: PointerEvent): void {
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    try { this.dom.setPointerCapture(e.pointerId); } catch { /* ไม่เป็นไร */ }
+    if (this.touches.size === 1) { this.touchMulti = false; this.touchMoved = false; }
+    else { this.touchMulti = true; this.pinch = this.pinchState()!; }
+  }
+
+  private touchMove(e: PointerEvent): void {
+    const t = this.touches.get(e.pointerId);
+    if (!t) return;
+    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    t.x = e.clientX; t.y = e.clientY;
+    const active = this.enabled && !this.orbit;
+    if (this.touches.size === 1) {
+      if (!this.touchMoved && Math.hypot(t.x - t.sx, t.y - t.sy) > 12) this.touchMoved = true;
+      if (this.touchMoved && active) this.panBy(dx, dy);
+      return;
+    }
+    const p = this.pinchState();
+    if (!p) return;
+    if (active) {
+      this.zoomBy((p.d - this.pinch.d) * 0.06);
+      let da = p.a - this.pinch.a;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      this.yaw += da;
+      this.pitch = clamp(this.pitch - (p.my - this.pinch.my) * CAMERA.rotateSpeed, CAMERA.minPitch, CAMERA.maxPitch);
+      this.focusing = false;
+      this.apply();
+    }
+    this.pinch = p;
+  }
+
+  private touchUp(e: PointerEvent, cancel: boolean): void {
+    if (!this.touches.delete(e.pointerId)) return;
+    if (this.touches.size === 0) {
+      if (!cancel && !this.touchMulti && !this.touchMoved) this.onTap?.(e.clientX, e.clientY);
+    } else {
+      // เหลือนิ้วเดียว: เลื่อนต่อได้ ไม่นับเป็นการแตะ
+      this.touchMoved = true;
+      this.pinch = this.pinchState() ?? this.pinch;
+    }
+  }
+
+  /** ซูมไปตามทิศที่มอง (บวก = เข้าใกล้) ไม่ให้เกินขอบความสูง */
+  private zoomBy(amount: number): void {
+    if (amount === 0) return;
+    const dir = this.forward(this.tmp);
+    let step = amount;
+    const ny = this.pos.y + dir.y * step;
+    if (dir.y !== 0) {
+      if (ny < CAMERA.minY) step = (CAMERA.minY - this.pos.y) / dir.y;
+      else if (ny > CAMERA.maxY) step = (CAMERA.maxY - this.pos.y) / dir.y;
+    }
+    this.pos.addScaledVector(dir, step);
+    this.apply();
+  }
+
+  // ---------- เมาส์ ----------
+
   private onPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') { this.touchDown(e); return; }
     if (!this.enabled || e.button !== 2) return;
     e.preventDefault();
     this.dragging = true;
@@ -242,6 +334,7 @@ export class CameraController {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') { this.touchMove(e); return; }
     if (!this.dragging || e.pointerId !== this.dragPointer) return;
     if (!this.enabled || (e.buttons & 2) === 0) {
       this.endDrag();
@@ -259,6 +352,12 @@ export class CameraController {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') { this.touchUp(e, false); return; }
+    if (e.pointerId === this.dragPointer) this.endDrag();
+  };
+
+  private onPointerCancel = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') { this.touchUp(e, true); return; }
     if (e.pointerId === this.dragPointer) this.endDrag();
   };
 
@@ -273,16 +372,7 @@ export class CameraController {
     e.preventDefault();
     if (!this.enabled || this.orbit || e.deltaY === 0) return;
     this.focusing = false;
-    const dir = this.forward(this.tmp);
-    let step = e.deltaY < 0 ? CAMERA.zoomStep : -CAMERA.zoomStep;
-    const ny = this.pos.y + dir.y * step;
-    if (dir.y !== 0) {
-      // ตัดระยะให้พอดีขอบ minY / maxY
-      if (ny < CAMERA.minY) step = (CAMERA.minY - this.pos.y) / dir.y;
-      else if (ny > CAMERA.maxY) step = (CAMERA.maxY - this.pos.y) / dir.y;
-    }
-    this.pos.addScaledVector(dir, step);
-    this.apply();
+    this.zoomBy(e.deltaY < 0 ? CAMERA.zoomStep : -CAMERA.zoomStep);
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {

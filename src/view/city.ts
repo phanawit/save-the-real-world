@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SIM, PLACE_ZONE, PLACE_GRID, CELL_W, CELL_D } from '../config';
 import { makeRng } from '../sim/battle';
 import { S } from '../strings';
+import { IS_TOUCH } from '../device';
 import {
   CANVAS_FONT,
   FALLBACK_FAKE_NEWS,
@@ -192,7 +193,7 @@ export class City {
     this.sun = new THREE.DirectionalLight(0xffffff, 2.6);
     this.sun.castShadow = true;
     const sh = this.sun.shadow;
-    sh.mapSize.set(2048, 2048);
+    sh.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);   // มือถือ: เงาความละเอียดครึ่งหนึ่ง เบาเครื่องกว่า
     const cam = sh.camera;
     cam.left = -24;
     cam.right = 24;

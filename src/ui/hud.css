@@ -348,3 +348,81 @@
 .bossreveal .bwait { position: absolute; font-size: 22px; font-weight: 700; color: rgba(255, 255, 255, 0.85); }
 .bossreveal.on .bwait { display: none; }
 .bossreveal:not(.on) video { visibility: hidden; }
+
+/* ---------- ปุ่มข้าม (กดได้ทั้งเมาส์และนิ้ว) ---------- */
+#hud .cine .skip, .bossreveal .skip {
+  border: 0; background: none; font-family: inherit; cursor: pointer; pointer-events: auto; padding: 8px 10px;
+}
+
+/* ---------- จอสัมผัส: คำแนะนำท่านิ้ว + ปุ่มรีเซ็ตกล้อง ---------- */
+#hud .help .tchip {
+  background-clip: padding-box; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
+  background: rgba(8, 12, 22, 0.72); color: #fff;
+}
+#hud .help .treset { border: 0; background: rgba(63, 168, 255, 0.4); font-family: inherit; }
+#hud .help .treset:active { background: rgba(63, 168, 255, 0.7); }
+#hud.touch .help { flex-direction: column; align-items: flex-start; gap: 4px; padding: 0; background: none; }
+/* เริ่มสู้: คำแนะนำหายไป แต่ปุ่มรีเซ็ตกล้องยังอยู่ */
+#hud.touch .help.fade { opacity: 1; transform: none; background: none; }
+#hud.touch .help.fade .tchip:not(.treset) { display: none; }
+#hud.touch .tutorial { top: 108px; }
+
+/* มือถือแนวตั้ง: บอกให้หมุนจอ */
+#hud .rotate { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  #hud.touch .rotate {
+    display: flex; position: absolute; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; padding: 24px; text-align: center; background: #07080c; pointer-events: auto;
+  }
+  #hud .rotate .ricon { font-size: 64px; animation: turnphone 2s ease-in-out infinite; }
+  #hud .rotate .rtext { font-size: 22px; font-weight: 800; }
+  #hud .rotate .rtext.th { font-size: 18px; font-weight: 700; opacity: 0.8; }
+}
+@keyframes turnphone { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* ---------- จอเตี้ย (มือถือแนวนอน): ย่อ UI ให้เห็นสนามรบ ---------- */
+@media (max-height: 520px) {
+  #hud .topbar { top: 6px; padding: 4px 14px; font-size: 15px; }
+  #hud .help { top: 6px; left: max(8px, env(safe-area-inset-left)); }
+  #hud .help .hitem img { height: 24px; }
+  #hud .help .hitem.rotate img, #hud .help .hitem.zoom img { height: 32px; }
+  #hud .tutorial { top: 62px; left: max(8px, env(safe-area-inset-left)); padding: 5px 9px; font-size: 13px; line-height: 1.45; }
+  #hud .tutorial div.cur { font-size: 14px; }
+  #hud.touch .tutorial { top: 100px; }
+  #hud .sound { top: 6px; right: max(8px, env(safe-area-inset-right)); padding: 4px 10px; font-size: 13px; }
+  #hud .home { top: 6px; right: calc(max(8px, env(safe-area-inset-right)) + 96px); padding: 4px 10px; font-size: 13px; }
+  #hud.titlemode .sound { width: 44px; height: 44px; top: 10px; background-size: 24px; }
+
+  #hud .build { bottom: max(4px, env(safe-area-inset-bottom)); grid-template-columns: 100px auto 100px; column-gap: 8px; }
+  #hud .tab { width: 74px; height: 50px; padding-top: 10px; }
+  #hud .tab img { width: 20px; height: 20px; }
+  #hud .tab span { font-size: 10px; }
+  #hud .tab .tcount { top: 10px; font-size: 10px; line-height: 15px; padding: 0 4px; }
+  #hud .tab .tbuff { font-size: 10px; padding: 1px 7px; }
+  #hud .cards { height: 80px; gap: 10px; min-width: 220px; padding: 12px 12px 4px; border-top-width: 2px; }
+  #hud .card { width: 58px; }
+  #hud .card .portrait { width: 48px; height: 48px; border-width: 2px; border-radius: 8px; }
+  #hud .card .price { top: -8px; right: -6px; height: 22px !important; font-size: 13px !important; line-height: 18px !important; padding: 0 3px 0 6px !important; }
+  #hud .card .price::after { width: 14px; height: 14px; }
+  #hud .card .name { font-size: 11px; margin-top: 2px; }
+  #hud .card .ccount { top: 30px; font-size: 10px; line-height: 15px; padding: 0 4px; }
+  #hud .fight { font-size: 18px; padding: 3px 18px; border-radius: 11px; }
+  #hud .clear { font-size: 12px; padding: 5px 9px; }
+  #hud .budget { font-size: 16px !important; gap: 5px; padding: 4px 10px !important; }
+  #hud .budget::before { width: 20px; height: 20px; }
+
+  #hud .resulttext { top: 36px; font-size: 46px; }
+  #hud .ending h2 { top: 16px; font-size: 34px; }
+  #hud .ending p { top: 62px; font-size: 16px; }
+  #hud .ending button { bottom: 16px; font-size: 20px; padding: 8px 30px; }
+  #hud .bossbar { top: 38px; }
+  #hud .bossbar .bname { font-size: 13px; margin-bottom: 2px; }
+  #hud .bossbar .btrack { height: 10px; }
+  #hud .subtitle { font-size: 17px; padding: 8px 16px 6px; bottom: calc(11vh + 4px); }
+  #hud .cine .skip, .bossreveal .skip { font-size: 15px; }
+  .bossreveal .skip { right: max(14px, env(safe-area-inset-right)); bottom: 10px; }
+  #hud .titlescreen { gap: 6vh; }
+  #hud .titlescreen .levels { bottom: max(6px, env(safe-area-inset-bottom)); }
+  #hud .loading { font-size: 20px; }
+}

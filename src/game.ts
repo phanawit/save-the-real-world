@@ -12,6 +12,7 @@ import { INTRO_SUBTITLES, S, UNIT_TEXT } from './strings';
 import { INTRO_SHOTS, ShotPlayer } from './view/cinematic';
 import { Finisher } from './view/finisher';
 import { BossReveal } from './ui/bossReveal';
+import { enterMobileFullscreen } from './device';
 import type { SimUnit } from './sim/battle';
 
 /** ตารางสำหรับโชว์ระยะโจมตี: ช่องขนาดเดียวกับช่องวาง ต่อลงไปถึงฝั่งศัตรูจนสุดลาน */
@@ -100,13 +101,17 @@ export class Game {
     this.hud = new Hud(document.body, {
       onStart: () => this.startIntro(),
       onLevel: (i) => this.jumpToLevel(i),
-      onBoss: () => { this.sfx.unlock(); this.sfx.stopTitleMusic(); this.hud.showTitle(false); this.playBossReveal(); },
+      onBoss: () => { enterMobileFullscreen(); this.sfx.unlock(); this.sfx.stopTitleMusic(); this.hud.showTitle(false); this.playBossReveal(); },
       onHome: () => this.goTitle(),
       onCard: (i) => this.pickCard(i),
       onFight: () => { if (this.phase === 'place' && this.placed.length > 0) this.startBattle(); },
       onClear: () => { if (this.phase === 'place' && this.placed.length > 0) { this.placed = []; this.refreshPlace(); } },
       onMute: () => { this.sfx.setMuted(!this.sfx.muted); this.hud.setMuted(this.sfx.muted); },
+      onSkip: () => { if (this.phase === 'intro') this.skipIntro(); else if (this.phase === 'boss') this.bossReveal?.finish(); },
+      onResetCamera: () => { if (!this.cam.orbit && !this.cam.cinematic) this.cam.reset(); },
     });
+    // จอสัมผัส: แตะ = วาง/เอาหุ่นออก (ลากนิ้ว = เลื่อนกล้อง ไม่วาง)
+    this.cam.onTap = (x, y) => this.placeAt(x, y);
 
     // ช่องที่เมาส์ชี้: สี่เหลี่ยมเต็มช่อง (เขียว = วางได้, แดง = วางไม่ได้)
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0x40ff80, transparent: true, opacity: 0.45, depthTest: false });
@@ -178,6 +183,7 @@ export class Game {
 
   /** กด START: คัตซีนสำรวจเมืองที่ถูกทำลาย วนจนกว่าจะกด SPACE */
   private startIntro(): void {
+    enterMobileFullscreen();
     this.sfx.unlock();
     this.sfx.start();
     this.sfx.stopTitleMusic();
@@ -230,6 +236,7 @@ export class Game {
 
   /** เลือกด่านจากหน้าแรก: ข้ามคัตซีนเปิดเมือง เข้าด่านนั้นเลย */
   private jumpToLevel(i: number): void {
+    enterMobileFullscreen();
     this.sfx.unlock();
     this.sfx.start();
     this.sfx.stopTitleMusic();
@@ -505,8 +512,16 @@ export class Game {
   }
 
   private onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || this.phase !== 'place') return;
-    this.onPointerMove(e);
+    if (e.pointerType === 'touch') { this.onPointerMove(e); return; }   // จอสัมผัส: วางตอนยกนิ้ว (cam.onTap)
+    if (e.button !== 0) return;
+    this.placeAt(e.clientX, e.clientY);
+  }
+
+  /** วาง/เอาหุ่นออก ณ จุดบนจอ (คลิกซ้าย หรือแตะจอ) */
+  private placeAt(clientX: number, clientY: number): void {
+    if (this.phase !== 'place') return;
+    const r = this.dom.getBoundingClientRect();
+    this.ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const g = this.groundPoint();
     if (!g) return;
     const hit = this.hitPlaced() ?? this.placedInCell(g.x, g.z);   // คลิกที่ตัวหุ่นหรือช่องของมัน = เอาออก
