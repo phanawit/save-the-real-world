@@ -49,3 +49,21 @@ export function onFullscreenChange(f: () => void): void {
   document.addEventListener('fullscreenchange', f);
   document.addEventListener('webkitfullscreenchange', f);
 }
+
+/**
+ * กันเบราว์เซอร์มือถือซูมทั้งหน้าเว็บเอง (iPhone Safari ไม่สน user-scalable=no):
+ * ถ่าง/บีบสองนิ้ว (ไม่ว่าจะแตะฝั่งไหน) และแตะสองครั้งเร็วๆ · การซูมกล้องในเกมไม่ได้ใช้ระบบนี้ จึงไม่กระทบ
+ */
+export function blockBrowserZoom(): void {
+  const stop = (e: Event): void => { if (e.cancelable) e.preventDefault(); };
+  for (const n of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(n, stop, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e as TouchEvent & { scale?: number }).scale !== 1) stop(e); }, { passive: false });
+  let lastEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = performance.now();
+    // แตะครั้งที่สองติดกันบนปุ่ม: ปล่อยให้ปุ่มทำงานตามปกติ
+    if (now - lastEnd < 320 && !(e.target instanceof HTMLElement && e.target.closest('button, .card'))) stop(e);
+    lastEnd = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', stop, { passive: false });
+}

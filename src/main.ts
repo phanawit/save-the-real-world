@@ -10,7 +10,7 @@ import { City, loadCityModel } from './view/city';
 import { Effects } from './view/effects';
 import { UnitViews } from './view/units';
 import { loadUnitModels } from './view/models';
-import { IS_TOUCH } from './device';
+import { IS_TOUCH, blockBrowserZoom } from './device';
 
 declare global {
   interface Window { __game?: Game; __render?: () => void; __renderer?: THREE.WebGLRenderer }
@@ -18,6 +18,7 @@ declare global {
 
 async function main(): Promise<void> {
   const app = document.getElementById('app')!;
+  blockBrowserZoom();
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   // มือถือจอละเอียดสูง: วาดละเอียดขึ้นนิดหน่อยให้คม แต่ไม่เต็มความละเอียดจอ (เครื่องจะร้อน/กระตุก)
